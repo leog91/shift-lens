@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 type Week = { id: string; weekStarting: string };
 
@@ -12,17 +12,18 @@ const sections = [
   { href: "/review", label: "Review queue" },
   { href: "/comparison", label: "Comparison" },
   { href: "/documents", label: "Documents" },
-  { href: "/roster", label: "Roster" },
+  { href: "/roster", label: "Planned shifts" },
   { href: "/payroll", label: "Payroll" }
 ];
 
 export function WeekNavigation({ weekId, weeks }: { weekId: string; weeks: Week[] }) {
   const pathname = usePathname();
+  const query = useSearchParams();
   const currentIndex = weeks.findIndex((week) => week.id === weekId);
   const previousWeek = currentIndex > 0 ? weeks[currentIndex - 1] : null;
   const nextWeek = currentIndex >= 0 && currentIndex < weeks.length - 1 ? weeks[currentIndex + 1] : null;
   const section = pathname.startsWith(`/weeks/${weekId}`) ? pathname.slice(`/weeks/${weekId}`.length) : "";
-  const weekHref = (id: string) => `/weeks/${id}${section}`;
+  const weekHref = (id: string) => `/weeks/${id}${section}${section === "/roster" && query.get("employee") ? `?employee=${encodeURIComponent(query.get("employee")!)}` : ""}`;
 
   return (
     <nav className="week-navigation" aria-label="Week navigation">

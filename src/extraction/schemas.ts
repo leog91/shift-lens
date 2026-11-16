@@ -16,6 +16,7 @@ export const DailySheetRowSchema = z.object({
   date: z.string().nullable().optional(),
   assignmentType: z.enum(["standby", "office", "stock"]).nullable().optional(),
   rawEmployeeName: z.string().nullable(),
+  rawRosterCell: z.string().nullable().optional(),
   matchedEmployeeId: z.string().nullable().optional(),
   matchedEmployeeName: z.string().nullable().optional(),
   employeeMatchConfidence: z.number().min(0).max(1).nullable().optional(),

@@ -138,6 +138,18 @@ If the OCR service or PaddleOCR engine is unavailable, no data is changed. Start
 
 ## Roster Use
 
+### Roster workspace and batch processing
+
+Open **Rosters** (`/rosters`) for the image inventory and batch progress. **Extract remaining rosters** creates a full profile backup and processes one image at a time. Images already containing proposals or extraction checkpoints are skipped, including vision-assisted transcriptions. Each completed image is checkpointed in the local SQLite profile. Pause after the current image, close the page, or restart the app; resume continues pending items. Failed images remain visible and can be retried without rerunning successful images. Keep the page open while its browser is driving the queue. A separate client can drive the same one-image-at-a-time API; concurrent requests do not duplicate work.
+
+On a week's **Planned shifts** page, the original image and proposals are side by side on desktop and stacked on mobile. Select an image, zoom it, and filter by employee. The employee filter remains selected when switching weeks. Image selection also scopes the proposal list so competing roster versions are not silently combined.
+
+**Match printed employee names** appears for unresolved labels. Explicitly link a label to an existing person or create a new employee; no identity is guessed. The alias and its audit are stored locally, and the selected image is re-extracted. Conflicting aliases are rejected rather than overwritten. Other already-processed images may need re-extraction to pick up a newly linked name. Original printed labels remain in the source and extraction checkpoints.
+
+Open a week's **Planned shifts** tab to see its roster images, planned shift proposals, and **Planned vs confirmed hours**. The existing `/weeks/<weekId>/roster` address is unchanged.
+
+The comparison shows reviewed planned and confirmed actual subtotals separately. Its difference is **confirmed actual minus reviewed planned**, calculated in integer minutes and displayed as hours/minutes. Only matching employee/day groups with complete reviewed values are comparable; it never subtracts unrelated weekly subtotals. Missing actual records remain unavailable, not zero. Unknown breaks, unreviewed proposals, manual-time assignments, duplicate slots and competing roster versions prevent that day's comparison. These views do not change actual or payroll data. Roster-only weeks can contain more planned information than the actual papers.
+
 Roster pages help answer questions like:
 
 - Which daily sheets might be missing?
@@ -149,10 +161,28 @@ Roster rows must not overwrite actual handwritten values. If a roster suggests s
 Use `Extract roster proposals` on the Roster page when local OCR is running. It creates review-required estimated shifts only; it never adds actual hours or changes the payroll comparison. Check each proposed employee, date, start, finish, and break before confirming it.
 
 - `CLOSE` uses the configured restaurant closing time and is shown with that interpretation for review.
+- Roster extraction preserves raw employee labels and complete cell readings. Missing weekday labels may be reconstructed only from a consistent grid with at least four recognised weekday anchors; inferred columns are flagged.
+- Abbreviated AM/PM readings remain proposals. Morning `7.30–4` is proposed as `07:30–16:00`, while an ambiguous `7.30–8` finish remains unresolved rather than silently becoming a half-hour shift.
+- OCR breaks remain unknown, not assumed zero. A proposal can show a gross duration before breaks, but cannot enter reviewed planned comparisons until you enter a break or explicitly confirm zero. Start and finish can also be corrected before confirmation; the raw reading and review audit are retained.
+- Incomplete cells and unmatched employee labels are listed as warnings on the roster image. Do not assume the proposal list includes every printed shift.
+- A failed/empty extraction leaves existing planned rows unchanged. Refreshing preserves reviewed/manual entries and edits made while OCR is running.
 - A split shift becomes separate proposals. The gap is an unpaid split-shift break.
 - `SB` and office assignments are listed as manual-time assignments and are excluded from estimated hours.
 - `stock` is also a manual-time assignment. It has no inferred duration: enter a roster estimate manually only when the time is known for that specific date. For example, enter 4 hours 30 minutes only after confirming that Sunday's stock shift is 4 hours 30 minutes.
 - Refreshing roster OCR replaces prior unconfirmed proposals from that roster image while preserving confirmed and manually entered estimates.
+
+## Shift Insights and WhatsApp Requests
+
+Open **Shift insights** (`/insights`) and choose confirmed actual or reviewed planned records. They are never blended. Filter all time, a selected month, or the trailing three months. Unreviewed rows and unknown breaks do not enter reviewed statistics.
+
+- Coworker rankings count calendar days with clock overlap, not merely the same date on two rows. Clock-overlap minutes are before breaks: their timing is unknown, so these are not exact shared worked hours. Split shifts, duplicate evidence and overnight calendar boundaries are handled deterministically.
+- Click any coworker or employee-pattern column header to sort; click again to reverse. Morning, afternoon and evening/night counts have separate sortable columns. Counts and durations sort numerically, and unknown dates stay last.
+- Start-time patterns classify 05:00–11:59 as morning, 12:00–15:59 as afternoon, and other starts as evening/night; overnight is an additional flag.
+- Daily staffing counts distinct recorded people and peak clock overlap, not a guaranteed complete headcount. The weekday filter can isolate Saturdays. Averages use observed dates only; missing dates are not treated as zero.
+- Employee history shows first/last reviewed evidence. It does not infer employment dates, availability or that somebody quit.
+- Possible next-week shifts are historical patterns only. Rates use the person's observed weeks, so a newer person is not penalised for dates before their records began. At least three observed weeks and three occurrences are required. Stale records (over 28 days old) produce no current prediction. No forecast is written into a roster, actual shifts or confirmed totals.
+
+The **Missing sheets — WhatsApp text** section generates editable requests for absent daily actual-hours papers in loaded weeks, through yesterday. Filter the request to one week if needed. Unknown/unloaded weeks are not guessed; roster images do not substitute for daily papers. An uploaded paper counts as present even if its hours are not yet confirmed. Review closed days and undated papers before sending. Long requests are split into shorter messages. Copy individual drafts or download a text file; the app never sends a WhatsApp message automatically and includes no employee names, hours or payroll values.
 
 ## Payslip Review
 

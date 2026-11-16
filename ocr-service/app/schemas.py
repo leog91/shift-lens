@@ -21,6 +21,7 @@ class ExtractedValue(BaseModel):
     minutes: int | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
     boundingBox: BoundingBox | None = None
+    alternativeInterpretations: list[str] = []
 
 
 class DailyRow(BaseModel):
@@ -28,6 +29,7 @@ class DailyRow(BaseModel):
     date: str | None = None
     assignmentType: Literal["standby", "office", "stock"] | None = None
     rawEmployeeName: str | None
+    rawRosterCell: str | None = None
     matchedEmployeeId: str | None = None
     matchedEmployeeName: str | None = None
     employeeMatchConfidence: float | None = None

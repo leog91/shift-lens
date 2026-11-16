@@ -50,7 +50,16 @@ def extract_roster(request: ExtractionRequest):
     detections = engine.recognise(request.filePath)
     context = request.rosterContext or {}
     rows = parse_roster_rows(detections, request.knownEmployees, context.get("weekStarting", request.expectedDate or ""), context.get("closeTimes", {}))
-    return RosterResponse(qualityWarnings=metadata["qualityWarnings"], rows=rows)
+    warnings = list(metadata["qualityWarnings"])
+    if not rows:
+        warnings.append("No usable roster rows detected. Check weekday headers, employee labels and grid alignment; no hours were inferred.")
+    for row in rows:
+        if row.assignmentType is None and (row.start is None or row.finish is None or row.start.normalisedValue is None or row.finish.normalisedValue is None):
+            warnings.append(f"Roster OCR: incomplete cell for {row.rawEmployeeName} on {row.date}: {row.rawRosterCell!r}. Transcribe manually; no duration inferred.")
+    unmatched = sorted({row.rawEmployeeName for row in rows if row.rawEmployeeName and not row.matchedEmployeeId})
+    for name in unmatched:
+        warnings.append(f"Roster OCR: unmatched printed employee {name!r}. Resolve the identity before importing their planned hours; raw name remains on the source image.")
+    return RosterResponse(qualityWarnings=warnings, rows=rows)
 
 
 @app.post("/extract/payslip", response_model=PayslipResponse)

@@ -472,6 +472,51 @@ export function getLocalSettingsValue() {
   }) ?? {};
 }
 
+// Private workflow checkpoints live in SQLite so profile backups include them.
+// Callers must enforce local mode; these are never part of verified-data sync.
+export function getLocalWorkflowValue(key: string): unknown {
+  if (!key.startsWith("roster:")) throw new Error("Invalid workflow key.");
+  return withDatabase(database => {
+    const row = database.prepare("SELECT value_json FROM profile_settings WHERE key = ?").get(key) as { value_json: string } | undefined;
+    return row ? JSON.parse(row.value_json) as unknown : null;
+  }) ?? null;
+}
+
+export function setLocalWorkflowValue(key: string, value: unknown) {
+  if (!key.startsWith("roster:")) throw new Error("Invalid workflow key.");
+  openDatabase().prepare("INSERT INTO profile_settings (key,value_json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json").run(key, JSON.stringify(value));
+}
+
+export function resolveLocalRosterName(input: { rawName: string; employeeId?: string; displayName?: string }) {
+  const database = openDatabase();
+  const normalise = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[^a-z]/g, "");
+  const alias = input.rawName.trim();
+  if (!normalise(alias)) throw new Error("Employee label is empty.");
+  return database.transaction(() => {
+    const people = database.prepare("SELECT id,display_name FROM local_employees").all() as Array<{ id: string; display_name: string }>;
+    const aliases = database.prepare("SELECT employee_id,alias FROM local_employee_aliases").all() as Array<{ employee_id: string; alias: string }>;
+    const owners = new Set([
+      ...people.filter(p => normalise(p.display_name) === normalise(alias)).map(p => p.id),
+      ...aliases.filter(a => normalise(a.alias) === normalise(alias)).map(a => a.employee_id)
+    ]);
+    if (owners.size && (owners.size !== 1 || !input.employeeId || !owners.has(input.employeeId))) throw new Error("That label already belongs to another employee. Existing mappings were not changed.");
+    let person = people.find(p => p.id === input.employeeId);
+    if (input.displayName) {
+      if (people.some(p => normalise(p.display_name) === normalise(input.displayName!))) throw new Error("An employee with that name already exists. Select them instead.");
+      person = { id: `employee-${randomUUID()}`, display_name: input.displayName.trim() };
+      database.prepare("INSERT INTO local_employees (id,company_id,display_name,active) VALUES (?,?,?,1)").run(person.id, companyId(database), person.display_name);
+    }
+    if (!person) throw new Error("Employee was not found.");
+    database.prepare("INSERT OR IGNORE INTO local_employee_aliases (employee_id,alias) VALUES (?,?)").run(person.id, alias);
+    const key = "roster:name-audit";
+    const stored = database.prepare("SELECT value_json FROM profile_settings WHERE key=?").get(key) as { value_json: string } | undefined;
+    const audit = stored ? JSON.parse(stored.value_json) as unknown[] : [];
+    audit.push({ rawName: alias, employeeId: person.id, displayName: person.display_name, action: input.displayName ? "created_employee" : "linked_alias", timestamp: new Date().toISOString() });
+    database.prepare("INSERT INTO profile_settings (key,value_json) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json").run(key, JSON.stringify(audit));
+    return { id: person.id, displayName: person.display_name };
+  })();
+}
+
 export type LocalSyncState = {
   revision: number; payload_json: string; acknowledged_revision: number;
   acknowledged_target: string | null; last_synced_at: string | null; last_error: string | null;

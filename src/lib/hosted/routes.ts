@@ -1,5 +1,5 @@
 export function isHostedDemoPage(path: string) {
-  return ["/weeks", "/hours", "/analytics", "/employees", "/photos", "/backups", "/settings/extraction"].includes(path)
+  return ["/weeks", "/hours", "/analytics", "/employees", "/photos", "/backups", "/settings/extraction", "/rosters", "/insights"].includes(path)
     || path.startsWith("/weeks/") || path.startsWith("/employees/");
 }
 
