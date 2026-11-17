@@ -56,13 +56,14 @@ describe("private dashboard verified-data views", () => {
     expect(publishedPeriods(weeks, "week")).toEqual(["2026-07-13", "2026-07-06", "2026-06-29"]);
     const selection = resolveDashboardSelection(weeks, {});
     expect(selection.week?.id).toBe("july");
-    expect(selection.key).toBe("2026-07-06");
+    expect(selection).toMatchObject({ view: "hours", period: "month", key: "2026-07" });
+    expect(resolveDashboardSelection(weeks, { view: "weeks" })).toMatchObject({ view: "weeks", period: "week", key: "2026-07-06" });
     expect(resolveDashboardSelection(weeks, { week: "empty" }).week?.id).toBe("empty");
   });
   test("invalid query values safely fall back to known options", () => {
     const selection = resolveDashboardSelection(weeks, { view: "documents", employee: "unknown", period: "invalid", key: "not-a-date", week: "not-a-week" });
-    expect(selection).toMatchObject({ view: "weeks", period: "week", employeeId: "", key: "2026-07-06" });
-    expect(resolveDashboardSelection(weeks, { view: ["hours", "payroll"] }).view).toBe("weeks");
+    expect(selection).toMatchObject({ view: "hours", period: "month", employeeId: "", key: "2026-07" });
+    expect(resolveDashboardSelection(weeks, { view: ["hours", "payroll"] }).view).toBe("hours");
     expect(resolveDashboardSelection([], {})).toMatchObject({ week: null, employeeId: "", key: "" });
   });
   test("employees include paid-only records and names follow the latest verified data", () => {

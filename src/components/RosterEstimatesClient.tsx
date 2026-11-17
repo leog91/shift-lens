@@ -109,7 +109,7 @@ export function RosterEstimatesClient({ weekId, weekStarting, employees, rosterD
 
   return <section className="rounded-lg border bg-white p-4">
     <h2 className="font-semibold">Planned shift proposals and review</h2>
-    <p className="mt-1 text-sm text-stone-600">Extract or transcribe scheduled shifts from the roster image. OCR breaks remain unknown until you enter a value or explicitly confirm zero. Gross durations are before breaks, not reviewed totals. Proposals are separate from actual shifts and never affect confirmed totals or payroll comparison.</p>
+    <p className="mt-1 text-sm text-stone-600">Extract or transcribe scheduled shifts from the roster image. Unspecified planned breaks default to 0 minutes for review. “Close” means the kitchen’s last finish time that day, which varies: enter a verified finish time before confirming. Proposals are separate from actual shifts and never affect confirmed totals or payroll comparison.</p>
     {!readOnly && rosterDocuments.length > 0 ? <div className="mt-3 flex flex-wrap items-center gap-2"><select aria-label="Roster image to extract" className="max-w-full rounded border p-2 text-sm" onChange={event => setSourceDocument(event.target.value)} value={sourceDocument}><option value="">Choose a roster image</option>{rosterDocuments.map(document => <option key={document.id} value={document.filename}>{document.filename}</option>)}</select><button className="rounded bg-blue-700 px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={extracting || !sourceDocument} onClick={extractRoster} type="button">{extracting ? "Extracting roster..." : "Extract roster proposals"}</button></div> : null}
     {!readOnly && employees.length > 0 ? <>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
@@ -134,9 +134,10 @@ export function RosterEstimatesClient({ weekId, weekStarting, employees, rosterD
 }
 
 function RosterEstimateRow({ estimate, weekId, readOnly }: { estimate: RosterEstimate; weekId: string; readOnly: boolean }) {
+  const needsClosingTime = estimate.status === "extracted" && /\bcl(?:ose)?\b/i.test(estimate.rawFinishTime ?? "");
   const [startTime, setStartTime] = useState(estimate.startTime);
-  const [finishTime, setFinishTime] = useState(estimate.finishTime);
-  const [breakMinutes, setBreakMinutes] = useState(estimate.breakMinutes == null ? "" : String(estimate.breakMinutes));
+  const [finishTime, setFinishTime] = useState(needsClosingTime && !readOnly ? "" : estimate.finishTime);
+  const [breakMinutes, setBreakMinutes] = useState(estimate.breakMinutes == null ? "0" : String(estimate.breakMinutes));
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const minutes = estimate.breakMinutes == null ? null : workedMinutes(startTime, finishTime, estimate.breakMinutes);

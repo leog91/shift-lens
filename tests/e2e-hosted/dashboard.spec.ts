@@ -37,7 +37,12 @@ test("one site serves public demo and private password-protected data", async ({
   await expect(updated).toContainText("Last updated:");
   await expect(updated.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
   await expect(updated.locator("time")).toContainText("UTC");
-  const row = page.getByRole("row").filter({ hasText: "Fictional Person" });
+  await expect(page.getByRole("combobox", { name: "Period", exact: true })).toHaveValue("month");
+  await page.getByText("What is available online?", { exact: true }).click();
+  await expect(page.getByText(/Owner-only, read-only access/)).toBeVisible();
+  await expect(page.getByText(/Planned roster hours and planned-versus-actual comparisons are local only/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Private dashboard sections" }).getByRole("link", { name: "Weeks", exact: true }).click();
+  const row = page.getByRole("table", { name: "Weekly employee comparison" }).getByRole("row").filter({ hasText: "Fictional Person" });
   await expect(row).toContainText("7h 30m");
   await expect(row).toContainText("7h");
   await expect(row).toContainText("30m");
@@ -61,7 +66,7 @@ test("one site serves public demo and private password-protected data", async ({
   payload.snapshot.weeks[0].shifts = [];
   payload.snapshot.weeks[0].payroll = [];
   expect((await request.post("/api/sync", { data: payload, headers })).status()).toBe(200);
-  await page.reload();
+  await page.goto("/dashboard?view=weeks");
   await expect(page.getByText("No verified hours available for this week.")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/weeks$/);
@@ -88,7 +93,11 @@ test("private views support rankings, employee history, daily hours, and paid br
   await page.getByLabel("Password", { exact: true }).fill("fictional-owner-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Week starting 2026-07-06", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "July 2026", exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Period", exact: true })).toHaveValue("month");
+  const recentWeeks = page.getByRole("table", { name: "Recent verified weeks", exact: true });
+  await expect(recentWeeks.locator("tbody tr")).toHaveCount(2);
+  await expect(recentWeeks.locator("tbody tr").first()).toContainText("2026-07-06");
   const sections = page.getByRole("navigation", { name: "Private dashboard sections" });
   await sections.getByRole("link", { name: "Hours", exact: true }).click();
   await page.getByRole("combobox", { name: "Period", exact: true }).selectOption("total");
@@ -109,6 +118,7 @@ test("private views support rankings, employee history, daily hours, and paid br
   await dayRow.getByRole("link", { name: "Fictional Alex" }).click();
   await expect(page.getByRole("heading", { name: "Fictional Alex", exact: true })).toBeVisible();
   const history = page.getByRole("table", { name: "Employee hours history" });
+  await expect(page.getByRole("region", { name: "Hours history chart" }).getByRole("listitem").first()).toContainText("July 2026");
   await expect(history.getByRole("row").filter({ hasText: "June 2026" })).toContainText("3h");
   await expect(history.getByRole("row").filter({ hasText: "July 2026" })).toContainText("1h");
   await page.getByRole("combobox", { name: "Period", exact: true }).selectOption("year");

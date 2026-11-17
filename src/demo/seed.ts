@@ -1,11 +1,15 @@
 import type { LocalWeek } from "@/lib/week-data";
+import { createDemoHistory } from "./history";
 
 const employees = [
   { id: "employee-alex-example", displayName: "Alex Example", aliases: ["A. Example"] },
   { id: "employee-casey-sample", displayName: "Casey Sample", aliases: [] },
   { id: "employee-jordan-fiction", displayName: "Jordan Fiction", aliases: ["J. Fiction"] },
   { id: "employee-morgan-demo", displayName: "Morgan Demo", aliases: ["M. Demo"] },
-  { id: "employee-riley-demo", displayName: "Riley Demo", aliases: [] }
+  { id: "employee-riley-demo", displayName: "Riley Demo", aliases: [] },
+  { id: "employee-taylor-example", displayName: "Taylor Example", aliases: [] },
+  { id: "employee-sam-sample", displayName: "Sam Sample", aliases: [] },
+  { id: "employee-avery-fiction", displayName: "Avery Fiction", aliases: [] }
 ];
 
 export const demoWeeks: LocalWeek[] = [
@@ -30,6 +34,11 @@ export const demoWeeks: LocalWeek[] = [
       { id: "demo-shift-5", employeeId: "employee-morgan-demo", employeeName: "Morgan Demo", date: "2026-07-08", startTime: "14:00", finishTime: "22:00", breakMinutes: 30, status: "confirmed", sourceDocument: "demo-wednesday-sheet.svg" },
       { id: "demo-shift-6", employeeId: "employee-casey-sample", employeeName: "Casey Sample", date: "2026-07-10", startTime: "11:00", finishTime: "19:00", breakMinutes: 30, status: "confirmed", sourceDocument: "demo-friday-sheet.svg" },
       { id: "demo-shift-7", employeeId: "employee-riley-demo", employeeName: "Riley Demo", date: "2026-07-10", startTime: "16:00", finishTime: "23:30", breakMinutes: 30, status: "confirmed", sourceDocument: "demo-friday-sheet.svg" }
+    ],
+    rosterEstimates: [
+      { id: "demo-plan-alex", employeeId: "employee-alex-example", employeeName: "Alex Example", date: "2026-07-06", startTime: "09:00", finishTime: "17:00", breakMinutes: 0, sourceDocument: "demo-weekly-roster.svg", status: "confirmed", rawFinishTime: "17:00", reviewReason: "Fictional reviewed roster; unspecified planned break defaults to zero." },
+      { id: "demo-plan-casey", employeeId: "employee-casey-sample", employeeName: "Casey Sample", date: "2026-07-06", startTime: "12:00", finishTime: "20:00", breakMinutes: 0, sourceDocument: "demo-weekly-roster.svg", status: "confirmed", rawFinishTime: "20:00", reviewReason: "Fictional reviewed roster; unspecified planned break defaults to zero." },
+      { id: "demo-plan-jordan", employeeId: "employee-jordan-fiction", employeeName: "Jordan Fiction", date: "2026-07-06", startTime: "14:00", finishTime: "22:00", breakMinutes: 0, sourceDocument: "demo-weekly-roster.svg", status: "confirmed", rawFinishTime: "22:00", reviewReason: "Fictional reviewed plan; uncertain actual start remains excluded." }
     ],
     payroll: [
       { employeeId: "employee-alex-example", employeeName: "Alex Example", ordinaryPaidMinutes: 420, sundayPaidMinutes: 0, otherPaidMinutes: 0, displayedTotalPaidMinutes: 420 },
@@ -91,5 +100,6 @@ export const demoWeeks: LocalWeek[] = [
     ],
     payroll: [],
     reviewItems: []
-  }
+  },
+  ...createDemoHistory(employees)
 ];

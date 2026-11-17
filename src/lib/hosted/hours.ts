@@ -104,8 +104,8 @@ export function publishedSubtotal(shifts: PublishedShift[]) {
 
 export function resolveDashboardSelection(weeks: PublishedWeek[], query: Record<string, string | string[] | undefined>) {
   const value = (name: string) => typeof query[name] === "string" ? query[name] as string : "";
-  const view = dashboardViews.find(option => option.value === value("view"))?.value ?? "weeks";
-  const period = dashboardPeriods.find(option => option.value === value("period"))?.value ?? (view === "employees" ? "month" : "week");
+  const view = dashboardViews.find(option => option.value === value("view"))?.value ?? "hours";
+  const period = dashboardPeriods.find(option => option.value === value("period"))?.value ?? (view === "employees" || view === "hours" ? "month" : "week");
   const employees = publishedEmployees(weeks);
   const employeeId = employees.some(person => person.id === value("employee")) ? value("employee") : "";
   const sortedWeeks = [...weeks].sort((a, b) => b.weekStarting.localeCompare(a.weekStarting) || a.id.localeCompare(b.id));

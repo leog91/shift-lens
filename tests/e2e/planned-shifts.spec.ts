@@ -35,3 +35,18 @@ test("roster batch is read-only in demo mode", async ({ page }) => {
   await expect(page.getByText("Batch processing is available only in the local workspace.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Extract remaining rosters" })).toHaveCount(0);
 });
+
+test("expanded demo shows reviewed planned comparisons without inventing source papers", async ({ page }) => {
+  await page.goto("/weeks/demo-history-2026-11-02/roster");
+  const comparison = page.getByRole("table", { name: "Weekly recorded subtotals and matched-day differences by employee" });
+  const alex = comparison.getByRole("row").filter({ has: page.getByRole("cell", { name: "Alex Example", exact: true }) });
+  await expect(alex).not.toContainText("Not available");
+  await expect(alex).not.toContainText("Not comparable yet");
+  await expect(alex).toContainText("4/4 recorded days comparable");
+  await expect(page.getByRole("button", { name: "Confirm estimate", exact: true })).toHaveCount(0);
+  await page.goto("/weeks/demo-history-2026-11-02/actual?date=2026-11-02");
+  await expect(page.getByText("Possible missing actual sheets", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /no daily sheet attached/ }).first()).toBeVisible();
+  await page.goto("/weeks/demo-history-2026-11-02/review");
+  await expect(page.getByText(/Fictional incomplete finish time/).first()).toBeVisible();
+});

@@ -14,7 +14,7 @@ test("insights expose separate sources, history, staffing and draft-only future 
   await expect(page.getByRole("combobox", { name: "Staffing weekday" })).toHaveValue("5");
   await expect(page.getByText(/Reviewed planned records only/)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
 
 test("WhatsApp export contains paper requests, not employee or payroll information", async ({ page }) => {
@@ -53,12 +53,15 @@ test("coworker and employee-pattern columns toggle numeric and alphabetical sort
   const patterns = page.getByRole("table", { name: "Employee shift patterns" });
   const morning = patterns.getByRole("button", { name: "Sort by Morning", exact: true });
   await morning.click();
+  await expect(patterns.getByRole("columnheader").nth(1)).toHaveAttribute("aria-sort", "descending");
   const numericColumn = (index: number) => patterns.locator("tbody tr").evaluateAll((rows, column) => rows.map(row => Number(row.querySelectorAll("td")[column].textContent)), index);
   const morningCounts = await numericColumn(1);
   expect(morningCounts).toEqual([...morningCounts].sort((a, b) => b - a));
   await morning.click();
+  await expect(patterns.getByRole("columnheader").nth(1)).toHaveAttribute("aria-sort", "ascending");
   expect(await numericColumn(1)).toEqual([...morningCounts].sort((a, b) => a - b));
   await patterns.getByRole("button", { name: "Sort by Evening/night", exact: true }).click();
+  await expect(patterns.getByRole("columnheader").nth(3)).toHaveAttribute("aria-sort", "descending");
   const eveningCounts = await numericColumn(3);
   expect(eveningCounts).toEqual([...eveningCounts].sort((a, b) => b - a));
   await patterns.getByRole("button", { name: "Sort by Employee", exact: true }).click();

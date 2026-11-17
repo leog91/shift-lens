@@ -73,18 +73,13 @@ test("employee history shows confirmed hours across loaded weeks", async ({ page
   await page.goto("/employees/employee-alex-example");
   await expect(page.getByRole("heading", { name: "Alex Example" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Hours by week" })).toBeVisible();
-  await expect(page.getByText("4 recorded weeks")).toBeVisible();
-  const chart = page.getByRole("list", { name: /Alex Example's confirmed hours across 4 weeks\. Scale: 0 to \d+ hours\./ });
+  await expect(page.getByText("16 recorded weeks")).toBeVisible();
+  const chart = page.getByRole("list", { name: /Alex Example's confirmed hours across 16 weeks\. Scale: 0 to \d+ hours\./ });
   await expect(page.locator(".week-chart-axis")).toHaveCount(2);
   await expect(page.locator(".week-chart-axis").first().getByText("0h", { exact: true })).toBeVisible();
-  await expect(page.locator(".week-chart-axis").first().getByText("20h", { exact: true })).toBeVisible();
   await expect(page.locator(".week-chart-with-axes")).toHaveCSS("display", "grid");
   await expect(chart).toHaveCSS("grid-auto-flow", "column");
-  // Exercise a long history like the 28-week view, not just the four demo weeks.
-  await chart.evaluate(element => {
-    const items = [...element.children];
-    for (let copy = 0; copy < 6; copy++) for (const item of items) element.appendChild(item.cloneNode(true));
-  });
+  // The richer fictional history naturally exercises horizontal scrolling.
   for (const width of [1200, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const layout = await page.locator(".week-chart-with-axes").evaluate((element) => {
@@ -99,7 +94,7 @@ test("employee history shows confirmed hours across loaded weeks", async ({ page
       expect(Math.abs(axis[4] - layout.trackTop)).toBeLessThan(2);
     }
   }
-  await expect(chart.getByRole("listitem")).toHaveCount(28);
+  await expect(chart.getByRole("listitem")).toHaveCount(16);
   await expect(chart.locator(".possibly-incomplete").first()).toHaveAttribute("aria-label", /Possibly incomplete: \d+ daily sheets? missing/);
   await expect(chart.locator(".possibly-incomplete").first()).toHaveAttribute("title", /missing \(2026-/);
   await expect(page.getByText("* Possibly incomplete", { exact: true })).toBeVisible();

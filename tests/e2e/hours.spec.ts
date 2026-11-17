@@ -1,5 +1,22 @@
 import { test, expect } from "@playwright/test";
 
+test("history charts start with the newest period when changing grouping", async ({ page }) => {
+  await page.goto("/analytics");
+  for (const grouping of ["Week", "Month", "Year", "Week"]) {
+    await page.getByRole("button", { name: grouping, exact: true }).click();
+    const chart = page.getByRole("region", { name: /hours chart, newest first/ });
+    const periods = await page.locator(".hours-table tbody tr td:first-child").allTextContents();
+    expect(periods.length).toBeGreaterThan(0);
+    const labels = await chart.getByRole("listitem").evaluateAll(items => items.map(item => item.getAttribute("aria-label")));
+    expect(labels).toHaveLength(periods.length);
+    periods.forEach((period, index) => {
+      expect(labels[index]).toContain(`${grouping === "Week" ? "Week starting " : ""}${period}:`);
+    });
+    await expect.poll(() => chart.evaluate(element => element.scrollLeft)).toBe(0);
+    await chart.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  }
+});
+
 test("employee rankings support every period and retain ranks when filtering", async ({ page }) => {
   await page.goto("/hours");
   await expect(page.getByRole("heading", { name: "Employee hours ranking" })).toBeVisible();

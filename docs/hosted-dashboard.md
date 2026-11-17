@@ -4,6 +4,8 @@ ShiftLens supports three explicit modes: `demo`, `local`, and `hosted`. **Use on
 
 Public demo pages use only the in-memory fictional database, never Turso snapshots. Private data is read through a separate server-side authenticated path. Signed-in owners can explicitly choose “View demo”; those pages remain clearly labeled fictional, including after client-side navigation. Login does not merge real data into demo records.
 
+The public demo offers eight fictional employees and sixteen weeks across January–November 2026, with monthly history, split shifts, reviewed roster plans, incomplete actual records and paid-hour differences. Additional history is explicitly manually entered with no attached source papers; missing-sheet notices remain visible rather than fabricating evidence. See [`src/demo/README.md`](../src/demo/README.md) for fixture details. Expanding these fixtures does not sync or expose local employee data.
+
 ## Which environment settings go where?
 
 Both environment files below live in the repository root and are ignored by Git. Create them yourself; `.env.example` is only a template, not a loaded configuration file.
@@ -30,14 +32,19 @@ Normal `bun run dev` uses `.env.local`. Admin commands below explicitly select `
 
 The private workspace provides read-only browsing closer to the local app, using the same existing verified snapshot. No new document fields or database migrations are needed:
 
+- **Landing page:** `/dashboard` opens Hours grouped by month, selecting the latest month with verified shifts rather than an empty newer period. Explicit view, period, employee and week links continue to work. The Hours view also links to up to six recent weeks with verified worked hours for the selected employee or team.
 - **Weeks:** choose a synced week and employee, compare confirmed worked/verified paid hours, inspect daily verified entries, browse all synced weeks, and navigate to earlier/later weeks. The initial selection prefers the most recent week with verified data, not an empty newer week.
 - **Hours:** choose day, week, month, year, or all time, then apply filters. Rankings show confirmed net hours, distinct days worked, and shift counts. Equal totals share a rank; filtering an employee does not change their rank against the selected period's other employees. Daily entries link to their day or employee history.
-- **Employees:** select an employee for confirmed hours history grouped by day/week/month/year/all time, a recent-period chart, first/last recorded dates, and all-time ranking. Period totals use shift dates, including weeks crossing a month or year boundary.
+- **Employees:** select an employee for confirmed hours history grouped by day/week/month/year/all time, a newest-first recent-period chart, first/last recorded dates, and all-time ranking. Period totals use shift dates, including weeks crossing a month or year boundary.
 - **Paid hours:** inspect ordinary, Sunday, other, and recorded total paid minutes for a source week. Missing verified payroll remains unavailable (—), not zero. Weekly paid hours are not allocated to calendar days/months. A category sum that differs from the recorded total is reported rather than silently overwritten.
 
 Use **Apply filters** after changing selections. Filters are encoded in private `/dashboard` URLs for bookmarking. **Refresh data** rechecks authentication and loads the latest accepted snapshot. **Last updated** shows the date and time (UTC) of the latest verified-data change accepted by Turso, not the page-load or deployment time; before the first sync it shows **Not yet synced**. Comparison cards aggregate differences only for employees with both actual and paid values; they never subtract incomplete paid totals from everyone else's actual hours.
 
 All worked totals are confirmed subtotals, not a claim that the week or month is complete. Days worked counts unique dates, so split shifts count as one day. Clock times, breaks, original sheets, roster context, and review details are not in the hosted snapshot; use the local app for those. No missing document coverage is inferred from the absence of an unverified row online.
+
+The dashboard's **What is available online?** disclosure explains the owner-only access model, synced fields, local-only records and refresh behaviour. Confirming planned roster entries locally does **not** publish planned totals or planned-versus-actual comparisons: roster data is deliberately outside the sync allowlist. Paid hours remain unavailable until explicitly verified locally. This dashboard is not an employee self-service portal.
+
+Local roster review defaults unspecified planned breaks to **0 minutes**, subject to review. `CLOSE` is the kitchen's last finish time on that date, which can vary; a verified finish time is required before confirmation. Never use a fixed closing-time guess to turn an unresolved proposal into reviewed planned hours. These roster rules do not change actual-hour evidence or the hosted privacy boundary.
 
 ## 1. Create credentials
 

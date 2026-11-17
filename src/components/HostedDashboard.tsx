@@ -156,6 +156,17 @@ function HoursView({ selection }: { selection: Selection }) {
       </nav> : null}
     </div>
     <ShiftMetrics shifts={shifts} /><Ranking shifts={allShifts} employeeId={selection.employeeId} /><DailyEntries shifts={shifts} />
+    <section className="overflow-hidden rounded-lg border bg-white" aria-label="Recent verified weeks">
+      <div className="border-b p-4"><h2 className="font-semibold">Recent verified weeks</h2><p className="mt-1 text-sm text-stone-500">Up to six recent weeks with verified worked hours for the selected employee or team. These are confirmed subtotals, not complete-week totals.</p></div>
+      <div className="overflow-x-auto"><table className="hours-table" aria-label="Recent verified weeks">
+        <thead><tr><th>Week starting</th><th>Confirmed worked</th><th>Shift entries</th></tr></thead>
+        <tbody>{selection.weeks.map(week => ({ week, shifts: week.shifts.filter(shift => !selection.employeeId || shift.employeeId === selection.employeeId) }))
+          .filter(item => item.shifts.length).slice(0, 6).map(({ week, shifts: weeklyShifts }) => <tr key={week.id}>
+            <td data-label="Week starting"><Link href={dashboardUrl({ view: "weeks", week: week.id, employee: selection.employeeId })}>{week.weekStarting}</Link></td>
+            <td data-label="Confirmed worked">{display(publishedSubtotal(weeklyShifts))}</td><td data-label="Shift entries">{weeklyShifts.length}</td>
+          </tr>)}</tbody>
+      </table></div>
+    </section>
     <p className="text-sm text-stone-500">Periods use the recorded shift date. Overnight shifts belong to their start date. No document-coverage or review-completeness claims are inferred from verified data alone.</p>
   </>;
 }
@@ -165,13 +176,13 @@ function EmployeesView({ selection }: { selection: Selection }) {
   const shifts = allShifts.filter(shift => !selection.employeeId || shift.employeeId === selection.employeeId);
   const person = selection.employees.find(employee => employee.id === selection.employeeId);
   const history = publishedHoursHistory(shifts, selection.period);
-  const recent = history.slice(0, 12).reverse();
+  const recent = history.slice(0, 12);
   const max = Math.max(1, ...recent.map(period => period.workedMinutes));
   return <>
     <div><p className="eyebrow">Employee history</p><h2 className="text-xl font-semibold">{person?.name ?? "All employees"}</h2>
       <p className="mt-1 text-sm text-stone-500">All synced verified shifts, grouped by {selection.period === "total" ? "all time" : selection.period}. {shifts.length ? `Recorded dates ${shifts.at(-1)!.date} to ${shifts[0].date}.` : "No verified shift history available."}</p></div>
     <ShiftMetrics shifts={shifts} />
-    {recent.length ? <section className="rounded-lg border bg-white p-4" aria-label="Hours history chart"><h2 className="font-semibold">Recent confirmed hours</h2><p className="mt-1 text-sm text-stone-500">Up to 12 recorded periods; absent periods are not assumed to be zero.</p>
+    {recent.length ? <section className="rounded-lg border bg-white p-4" aria-label="Hours history chart"><h2 className="font-semibold">Recent confirmed hours</h2><p className="mt-1 text-sm text-stone-500">Newest first, up to 12 recorded periods; absent periods are not assumed to be zero.</p>
       <ol className="mt-4 grid gap-3">{recent.map(period => <li key={period.key} className="grid gap-1"><div className="flex justify-between gap-3 text-sm"><span>{period.label}</span><strong>{display(period.workedMinutes)}</strong></div>
         <div className="h-2 overflow-hidden rounded bg-stone-100" aria-hidden="true"><div className="h-full rounded bg-emerald-700" style={{ width: `${period.workedMinutes / max * 100}%` }} /></div>
       </li>)}</ol>
@@ -201,6 +212,15 @@ export function HostedDashboard({ snapshot, receivedAt, query }: { snapshot: Pub
       <p className="text-stone-500">Read-only · {selection.weeks.length} synced weeks · {selection.employees.length} employees with verified data</p>
     </div>
     <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Confirmed subtotals only. Unverified rows are excluded, so weeks may be incomplete. Differences are not salary, tax, or entitlement calculations. Photos and files remain local. Review and corrections happen in the local app.</p>
+    <details className="rounded-lg border bg-white p-4">
+      <summary className="cursor-pointer font-semibold">What is available online?</summary>
+      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-stone-600">
+        <li>Owner-only, read-only access—not individual employee accounts. Signed-out visitors see fictional demo data.</li>
+        <li>Confirmed net worked hours, employee history and rankings, and explicitly verified paid hours. Missing or unverified values stay unavailable, not zero.</li>
+        <li>Planned roster hours and planned-versus-actual comparisons are local only. Original documents, clock times, breaks, OCR and review notes are not published.</li>
+        <li>Local confirmations sync automatically while the local app is running and connected. Refresh data to load the latest accepted snapshot; “Last updated” is its acceptance time, not the page-load time.</li>
+      </ul>
+    </details>
     <nav className="week-sections" aria-label="Private dashboard sections">{dashboardViews.map(view => <Link key={view.value} href={dashboardUrl({ view: view.value })} aria-current={selection.view === view.value ? "page" : undefined}>{view.label}</Link>)}</nav>
     {!snapshot || !snapshot.weeks.length ? <div className="empty-state">No verified data has been synced yet. Verification and corrections happen in the local app.</div> : <>
       <Filters key={`${selection.view}-${selection.period}-${selection.key}-${selection.employeeId}-${selection.week?.id}`} selection={selection} />
