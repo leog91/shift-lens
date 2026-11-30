@@ -48,5 +48,6 @@ test("expanded demo shows reviewed planned comparisons without inventing source 
   await expect(page.getByText("Possible missing actual sheets", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: /no daily sheet attached/ }).first()).toBeVisible();
   await page.goto("/weeks/demo-history-2026-11-02/review");
+  await page.getByRole("link", { name: "Other review items (1)" }).click();
   await expect(page.getByText(/Fictional incomplete finish time/).first()).toBeVisible();
 });

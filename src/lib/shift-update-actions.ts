@@ -1,4 +1,5 @@
 import type { LocalWeek } from "./week-data";
+import { openQuestion } from "./weekly-review";
 
 export function applyShiftUpdate(week: LocalWeek, input: {
   shiftId: string;
@@ -10,6 +11,7 @@ export function applyShiftUpdate(week: LocalWeek, input: {
   const shift = week.shifts.find((item) => item.id === input.shiftId);
   if (!shift) throw new Error("Shift was not found.");
   if (shift.status === "dismissed") throw new Error("Restore this row before editing it.");
+  if (openQuestion(shift.weeklyReviewHistory)) throw new Error("Answer the open question in the weekly review queue before editing.");
   const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   if (input.startTime != null && !timePattern.test(input.startTime)) throw new Error("Start time must use HH:mm.");
   if (input.finishTime != null && !timePattern.test(input.finishTime)) throw new Error("Finish time must use HH:mm.");

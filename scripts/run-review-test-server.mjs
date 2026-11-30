@@ -12,6 +12,32 @@ await sharp({ create: { width: 600, height: 1200, channels: 3, background: '#fff
 const employees = ['one', 'two'].map((id) => ({ id, displayName: `Fictional ${id}`, aliases: [] }));
 const extraction = { providerName: 'fixture', extractedAt: '2026-07-06T00:00:00Z', imageWidth: 600, imageHeight: 1200, rawEmployeeName: 'Fictional one', rawDate: null, rawStartTime: '09:00', rawFinishTime: '17:00', rawBreak: '0', confidences: { employee: 1, start: 1, finish: 1, break: 1 }, coordinates: { employee: { x: 30, y: 600, width: 60, height: 30 }, start: null, finish: null, break: null } };
 const weeks = ['lifecycle', 'network', 'add', 'geometry', 'concurrency', 'failure'].map((id) => ({ id, weekStarting: '2026-07-06', status: 'open', documents: [{ id: `paper-${id}`, documentType: 'daily_sheet', documentDate: '2026-07-06', filename: 'paper.png', path: 'photo-inbox/paper.png', qualityWarnings: [] }], photoAssignments: [], employees, shifts: [{ id: `ocr-${id}`, employeeId: 'one', employeeName: 'Fictional one', date: '2026-07-06', startTime: '09:00', finishTime: '17:00', breakMinutes: 0, status: 'uncertain', sourceDocument: 'paper.png', sourceDocumentId: `paper-${id}`, sourceRowId: '3', extraction, corrections: [] }], payroll: [], reviewItems: [] }));
+const clarificationDate = '2026-07-27';
+const paper = { ...weeks[0].documents[0], id: 'paper-clarification', documentDate: clarificationDate };
+const unclearShift = {
+  ...weeks[0].shifts[0], id: 'ocr-clarification', date: clarificationDate, sourceDocumentId: paper.id,
+  startTime: null, finishTime: '16:20', uncertainFields: ['startTime'],
+  extraction: { ...extraction, rawStartTime: '?', rawFinishTime: '16:20' }
+};
+weeks.push({
+  ...weeks[0], id: 'clarification', weekStarting: clarificationDate, documents: [paper], shifts: [
+    unclearShift,
+    { ...unclearShift, id: 'ocr-next', employeeId: 'two', employeeName: 'Fictional two', startTime: '10:00', finishTime: '12:00', sourceRowId: '4', uncertainFields: [], extraction: null }
+  ]
+});
+const plannedDate = '2026-07-20';
+const roster = { ...paper, id: 'split-roster', documentType: 'roster', documentDate: null, filename: 'roster.png', path: 'photo-inbox/roster.png' };
+await sharp({ create: { width: 1200, height: 600, channels: 3, background: '#fff' } }).png().toFile(join(profile, roster.path));
+weeks.push({
+  ...weeks[0], id: 'weekly-split', weekStarting: plannedDate, documents: [roster], shifts: [],
+  rosterEstimates: [
+    { id: 'split-am', startTime: '09:00', finishTime: '12:00', breakMinutes: null },
+    { id: 'split-pm', startTime: '16:00', finishTime: '20:00', breakMinutes: 15 }
+  ].map(segment => ({
+    ...segment, date: plannedDate, employeeId: 'one', employeeName: 'Fictional one',
+    sourceDocument: roster.filename, status: 'extracted', rawFinishTime: segment.finishTime, reviewReason: null
+  }))
+});
 writeFileSync(join(profile, 'data/local-week.json'), JSON.stringify(weeks[0]));
 writeFileSync(join(profile, 'data/local-extra-weeks.json'), JSON.stringify(weeks.slice(1)));
 const ocr = createServer(async (req, res) => {

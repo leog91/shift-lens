@@ -5,6 +5,9 @@ import { formatDuration, workedMinutes, type ShiftInput } from "@/domain/reconci
 import { BatchExtractionButton } from "./BatchExtractionButton";
 import { belongsToDocument } from "@/lib/merge-ocr-shifts";
 import { documentUrl } from "@/lib/document-url";
+import { openQuestion } from "@/lib/weekly-review";
+import { ReviewSourceImage } from "./ReviewSourceImage";
+import { WeeklyReviewHistory } from "./WeeklyReviewHistory";
 
 interface LocalDocument {
   id: string;
@@ -221,7 +224,7 @@ export function ActualWeekClient({ weekId, documents, shifts, employees, readOnl
                             <td className="p-2">
                               <fieldset disabled={pending[shift.id] || scanning} className="flex flex-col gap-2">
                               <span className={shift.status === "confirmed" ? "w-fit rounded bg-green-100 px-2 py-1 text-green-800" : "w-fit rounded bg-amber-100 px-2 py-1 text-amber-900"}>{shift.status === "uncertain" ? "needs checking" : shift.status}</span>
-                               {!readOnly && draft ? (
+                               {openQuestion(shift.weeklyReviewHistory) ? <a className="text-xs underline" href={`/weeks/${weekId}/review?queue=questions`}>Open clarification question</a> : !readOnly && draft ? (
                                 <div className="flex flex-wrap gap-2">
                                   <label className="grid gap-1 text-xs">Correction reason<input aria-label={`${shift.employeeName} correction reason`} className="rounded border p-1" value={draft.correctionReason} onChange={(event) => setEditing((current) => ({ ...current, [shift.id]: { ...draft, correctionReason: event.target.value } }))} /></label>
                                   <button className="rounded bg-stone-900 px-3 py-1.5 text-xs font-medium text-white" onClick={() => saveEdit(shift)} type="button">{pending[shift.id] ? "Saving..." : "Save changes"}</button>
@@ -338,28 +341,14 @@ function ShiftHistory({ shift }: { shift: ShiftInput }) {
     {shift.uncertainFields?.length ? <p>Needs checking: {shift.uncertainFields.join(", ")}</p> : null}
     {shift.corrections?.map((entry, index) => <p className="mt-2" key={`correction-${index}`}>{entry.timestamp}: {entry.reason}. {JSON.stringify(entry.previousValue)} → {JSON.stringify(entry.newValue)}</p>)}
     {shift.reviewHistory?.map((entry, index) => <p className="mt-2" key={`review-${index}`}>{entry.timestamp}: {entry.action} — {entry.reason.replaceAll("_", " ")}</p>)}
+    <WeeklyReviewHistory history={shift.weeklyReviewHistory} />
     {shift.dismissal ? <p>Dismissed: {shift.dismissal.reason.replaceAll("_", " ")} ({shift.dismissal.timestamp})</p> : null}
   </details>;
 }
 
 function RowMagnifier({ document, shift }: { document: LocalDocument; shift: ShiftInput }) {
-  const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const image = imageRef.current;
-      if (image?.complete && image.naturalWidth) setImageSize({ width: image.naturalWidth, height: image.naturalHeight });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [document.path]);
-  const boxes = Object.entries(shift.extraction?.coordinates ?? {}).filter(([, box]) => box && imageSize && shift.extraction?.imageWidth === imageSize.width && shift.extraction?.imageHeight === imageSize.height && box.x >= 0 && box.y >= 0 && box.width > 0 && box.height > 0 && box.x + box.width <= imageSize.width && box.y + box.height <= imageSize.height);
   return <div className="rounded border bg-white p-3">
     <h3 className="font-semibold">Row zoom: {shift.employeeName}</h3>
-    <p className="text-xs text-stone-600">{boxes.length ? "Highlighted OCR source cells — verify against the paper." : "Full photo fallback — reliable source coordinates are unavailable."}</p>
-    <div className="relative w-full" role="img" aria-label={`Magnified source row for ${shift.employeeName}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={imageRef} alt="" className="block h-auto w-full" src={documentUrl(document.path)} onLoad={(event) => setImageSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
-      {imageSize ? boxes.map(([field, box]) => box ? <span key={field} data-source-field={field} aria-hidden="true" className="pointer-events-none absolute border-2 border-blue-600 bg-blue-100/20" style={{ left: `${box.x / imageSize.width * 100}%`, top: `${box.y / imageSize.height * 100}%`, width: `${box.width / imageSize.width * 100}%`, height: `${box.height / imageSize.height * 100}%` }} /> : null) : null}
-    </div>
+    <ReviewSourceImage key={document.path} path={document.path} employeeName={shift.employeeName} extraction={shift.extraction} />
   </div>;
 }

@@ -10,8 +10,8 @@ import { projectVerifiedData } from "./sync/projection";
 type WeekRow = { id: string; week_starting: string; status: string };
 type EmployeeRow = { id: string; display_name: string; active: number };
 type DocumentRow = { id: string; document_type: LocalWeek["documents"][number]["documentType"]; document_date: string | null; filename: string; path: string; quality_warnings_json: string };
-type ShiftRow = { id: string; employee_id: string; employee_name: string; date: string; start_time: string | null; finish_time: string | null; break_minutes: number | null; status: LocalWeek["shifts"][number]["status"]; source_document: string | null; source_document_id: string | null; source_row_id: string | null; uncertain_fields_json: string; extraction_json: string | null; corrections_json: string; dismissal_json: string | null; review_history_json: string };
-type RosterEstimateRow = { id: string; employee_id: string; employee_name: string; date: string; start_time: string; finish_time: string; break_minutes: number | null; source_document: string | null; status: "extracted" | "confirmed" | "manually_entered"; raw_finish_time: string | null; review_reason: string | null };
+type ShiftRow = { id: string; employee_id: string; employee_name: string; date: string; start_time: string | null; finish_time: string | null; break_minutes: number | null; status: LocalWeek["shifts"][number]["status"]; source_document: string | null; source_document_id: string | null; source_row_id: string | null; uncertain_fields_json: string; extraction_json: string | null; corrections_json: string; dismissal_json: string | null; review_history_json: string; weekly_review_json: string };
+type RosterEstimateRow = { id: string; employee_id: string; employee_name: string; date: string; start_time: string; finish_time: string; break_minutes: number | null; source_document: string | null; status: "extracted" | "confirmed" | "manually_entered"; raw_finish_time: string | null; review_reason: string | null; weekly_review_json: string };
 type RosterAssignmentRow = { id: string; employee_id: string; employee_name: string; date: string; type: "standby" | "office" | "stock"; raw_value: string; source_document: string };
 type PayrollRow = { employee_id: string; employee_name: string; ordinary_paid_minutes: number; sunday_paid_minutes: number; other_paid_minutes: number; displayed_total_paid_minutes: number | null; verified: number };
 type ReviewRow = LocalWeek["reviewItems"][number];
@@ -182,6 +182,7 @@ function createDatabase(path: string) {
   addShiftColumn("corrections_json", "TEXT NOT NULL DEFAULT '[]'");
   addShiftColumn("dismissal_json", "TEXT");
   addShiftColumn("review_history_json", "TEXT NOT NULL DEFAULT '[]'");
+  addShiftColumn("weekly_review_json", "TEXT NOT NULL DEFAULT '[]'");
   database.prepare("UPDATE companies SET schema_version = MAX(schema_version, 3)").run();
   const rosterEstimateColumns = database.prepare("PRAGMA table_info(local_roster_estimates)").all() as Array<{ name: string }>;
   const breakColumn = rosterEstimateColumns.find((column) => column.name === "break_minutes") as { name: string; notnull?: number } | undefined;
@@ -206,11 +207,11 @@ function createDatabase(path: string) {
       SELECT id, week_id, employee_id, employee_name, date, start_time, finish_time, break_minutes, source_document, 'manually_entered', NULL, NULL FROM local_roster_estimates_legacy;
       DROP TABLE local_roster_estimates_legacy;
     `);
-    return database;
+  } else {
+    if (!rosterEstimateColumns.some((column) => column.name === "raw_finish_time")) database.exec("ALTER TABLE local_roster_estimates ADD COLUMN raw_finish_time TEXT");
+    if (!rosterEstimateColumns.some((column) => column.name === "review_reason")) database.exec("ALTER TABLE local_roster_estimates ADD COLUMN review_reason TEXT");
   }
-  if (!rosterEstimateColumns.some((column) => column.name === "status")) database.exec("ALTER TABLE local_roster_estimates ADD COLUMN status TEXT NOT NULL DEFAULT 'manually_entered'");
-  if (!rosterEstimateColumns.some((column) => column.name === "raw_finish_time")) database.exec("ALTER TABLE local_roster_estimates ADD COLUMN raw_finish_time TEXT");
-  if (!rosterEstimateColumns.some((column) => column.name === "review_reason")) database.exec("ALTER TABLE local_roster_estimates ADD COLUMN review_reason TEXT");
+  if (!rosterEstimateColumns.some((column) => column.name === "weekly_review_json")) database.exec("ALTER TABLE local_roster_estimates ADD COLUMN weekly_review_json TEXT NOT NULL DEFAULT '[]'");
   return database;
 }
 
@@ -290,10 +291,10 @@ function writeWeek(database: Database.Database, company: string, week: LocalWeek
     path: item.path, week_id: week.id, week_starting: item.weekStarting, document_type: item.documentType, document_date: item.documentDate, note: item.note
   })));
   syncWeekTable(database, week.id, "local_shifts", "id", week.shifts.map((item) => ({
-    id: item.id, week_id: week.id, employee_id: item.employeeId, employee_name: item.employeeName, date: item.date, start_time: item.startTime, finish_time: item.finishTime, break_minutes: item.breakMinutes, status: item.status, source_document: item.sourceDocument ?? null, source_document_id: item.sourceDocumentId ?? null, source_row_id: item.sourceRowId ?? null, uncertain_fields_json: JSON.stringify(item.uncertainFields ?? []), extraction_json: item.extraction ? JSON.stringify(item.extraction) : null, corrections_json: JSON.stringify(item.corrections ?? []), dismissal_json: item.dismissal ? JSON.stringify(item.dismissal) : null, review_history_json: JSON.stringify(item.reviewHistory ?? [])
+    id: item.id, week_id: week.id, employee_id: item.employeeId, employee_name: item.employeeName, date: item.date, start_time: item.startTime, finish_time: item.finishTime, break_minutes: item.breakMinutes, status: item.status, source_document: item.sourceDocument ?? null, source_document_id: item.sourceDocumentId ?? null, source_row_id: item.sourceRowId ?? null, uncertain_fields_json: JSON.stringify(item.uncertainFields ?? []), extraction_json: item.extraction ? JSON.stringify(item.extraction) : null, corrections_json: JSON.stringify(item.corrections ?? []), dismissal_json: item.dismissal ? JSON.stringify(item.dismissal) : null, review_history_json: JSON.stringify(item.reviewHistory ?? []), weekly_review_json: JSON.stringify(item.weeklyReviewHistory ?? [])
   })));
   syncWeekTable(database, week.id, "local_roster_estimates", "id", (week.rosterEstimates ?? []).map((item) => ({
-    id: item.id, week_id: week.id, employee_id: item.employeeId, employee_name: item.employeeName, date: item.date, start_time: item.startTime, finish_time: item.finishTime, break_minutes: item.breakMinutes, source_document: item.sourceDocument, status: item.status, raw_finish_time: item.rawFinishTime, review_reason: item.reviewReason
+    id: item.id, week_id: week.id, employee_id: item.employeeId, employee_name: item.employeeName, date: item.date, start_time: item.startTime, finish_time: item.finishTime, break_minutes: item.breakMinutes, source_document: item.sourceDocument, status: item.status, raw_finish_time: item.rawFinishTime, review_reason: item.reviewReason, weekly_review_json: JSON.stringify(item.weeklyReviewHistory ?? [])
   })));
   syncWeekTable(database, week.id, "local_roster_assignments", "id", (week.rosterAssignments ?? []).map((item) => ({
     id: item.id, week_id: week.id, employee_id: item.employeeId, employee_name: item.employeeName, date: item.date, type: item.type, raw_value: item.rawValue, source_document: item.sourceDocument
@@ -368,7 +369,7 @@ function readWeek(database: Database.Database, row: WeekRow): LocalWeek {
     documentDate: assignment.document_date,
     note: assignment.note
   }));
-  const shifts = (database.prepare("SELECT id, employee_id, employee_name, date, start_time, finish_time, break_minutes, status, source_document, source_document_id, source_row_id, uncertain_fields_json, extraction_json, corrections_json, dismissal_json, review_history_json FROM local_shifts WHERE week_id = ? ORDER BY date, employee_name").all(row.id) as ShiftRow[]).map((shift) => ({
+  const shifts = (database.prepare("SELECT * FROM local_shifts WHERE week_id = ? ORDER BY date, employee_name, id").all(row.id) as ShiftRow[]).map((shift) => ({
     id: shift.id,
     employeeId: shift.employee_id,
     employeeName: shift.employee_name,
@@ -383,10 +384,11 @@ function readWeek(database: Database.Database, row: WeekRow): LocalWeek {
     uncertainFields: JSON.parse(shift.uncertain_fields_json || "[]"),
     extraction: shift.extraction_json ? JSON.parse(shift.extraction_json) : null,
     corrections: JSON.parse(shift.corrections_json || "[]"),
+    weeklyReviewHistory: JSON.parse(shift.weekly_review_json),
     reviewHistory: JSON.parse(shift.review_history_json || "[]"),
     dismissal: shift.dismissal_json ? JSON.parse(shift.dismissal_json) : null
   }));
-  const rosterEstimates = (database.prepare("SELECT id, employee_id, employee_name, date, start_time, finish_time, break_minutes, source_document, status, raw_finish_time, review_reason FROM local_roster_estimates WHERE week_id = ? ORDER BY date, employee_name").all(row.id) as RosterEstimateRow[]).map((estimate) => ({
+  const rosterEstimates = (database.prepare("SELECT * FROM local_roster_estimates WHERE week_id = ? ORDER BY date, employee_name, start_time, id").all(row.id) as RosterEstimateRow[]).map((estimate) => ({
     id: estimate.id,
     employeeId: estimate.employee_id,
     employeeName: estimate.employee_name,
@@ -397,6 +399,7 @@ function readWeek(database: Database.Database, row: WeekRow): LocalWeek {
     sourceDocument: estimate.source_document,
     status: estimate.status,
     rawFinishTime: estimate.raw_finish_time,
+    weeklyReviewHistory: JSON.parse(estimate.weekly_review_json),
     reviewReason: estimate.review_reason
   }));
   const rosterAssignments = (database.prepare("SELECT id, employee_id, employee_name, date, type, raw_value, source_document FROM local_roster_assignments WHERE week_id = ? ORDER BY date, employee_name").all(row.id) as RosterAssignmentRow[]).map((assignment) => ({
@@ -417,7 +420,8 @@ function readWeek(database: Database.Database, row: WeekRow): LocalWeek {
     displayedTotalPaidMinutes: entry.displayed_total_paid_minutes,
     verified: entry.verified === 1
   }));
-  const reviewItems = database.prepare("SELECT id, employee_name AS employeeName, filename, document_path AS documentPath, review_type AS reviewType, raw, proposed, reason FROM local_review_items WHERE week_id = ? ORDER BY id").all(row.id) as ReviewRow[];
+  const storedItems = database.prepare("SELECT id, employee_name AS employeeName, filename, document_path AS documentPath, review_type AS reviewType, raw, proposed, reason FROM local_review_items WHERE week_id = ? ORDER BY id").all(row.id) as ReviewRow[];
+  const reviewItems = storedItems.map(item => ({ ...item, documentPath: item.documentPath ?? undefined, reviewType: item.reviewType ?? undefined }));
   return { id: row.id, weekStarting: row.week_starting, status: row.status, documents, photoAssignments, employees, shifts, rosterEstimates, rosterAssignments, payroll, reviewItems };
 }
 
@@ -447,6 +451,20 @@ export function writeLocalWeek(week: LocalWeek) {
     writeWeek(database, company, week);
     queueVerifiedSnapshot(database);
   })();
+}
+
+export function updateLocalWeek(weekId: string, edit: (week: LocalWeek) => LocalWeek | null) {
+  const updated = withDatabase(database => database.transaction(() => {
+    const row = database.prepare("SELECT id, week_starting, status FROM local_weeks WHERE id = ?").get(weekId) as WeekRow | undefined;
+    if (!row) return false;
+    const week = edit(readWeek(database, row));
+    if (week) {
+      writeWeek(database, companyId(database), week);
+      queueVerifiedSnapshot(database);
+    }
+    return true;
+  }).immediate());
+  if (!updated) throw new Error("Week was not found.");
 }
 
 export function createLocalEmployee(displayName: string, aliases: string[]) {
@@ -539,6 +557,11 @@ export function prepareLocalSync(): LocalSyncState | null {
     queueVerifiedSnapshot(database); // Initial catch-up, including migrated profiles/restores.
     return database.prepare("SELECT * FROM verified_sync_outbox WHERE id = 1").get() as LocalSyncState;
   })());
+}
+
+export function readLocalSyncState() {
+  return withDatabase(database => database.prepare("SELECT revision, acknowledged_revision, acknowledged_target FROM verified_sync_outbox WHERE id = 1").get() as
+    Pick<LocalSyncState, "revision" | "acknowledged_revision" | "acknowledged_target"> | undefined);
 }
 
 export function recordLocalSyncResult(revision: number, target: string, error: string | null) {

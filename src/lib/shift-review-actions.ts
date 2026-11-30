@@ -1,10 +1,12 @@
 import type { DismissalReason } from "@/domain/reconciliation";
 import type { LocalWeek } from "./week-data";
+import { openQuestion } from "./weekly-review";
 
 export function applyShiftDismissal(week: LocalWeek, shiftId: string, reason: DismissalReason): LocalWeek {
   const shift = week.shifts.find((item) => item.id === shiftId);
   if (!shift) throw new Error("Shift was not found.");
   if (shift.status === "confirmed" || shift.status === "manually_entered") throw new Error("Confirmed rows cannot be dismissed.");
+  if (openQuestion(shift.weeklyReviewHistory)) throw new Error("Answer the open question in the weekly review queue before dismissing.");
   if (shift.status === "dismissed") return week;
   const event = { action: "dismiss" as const, reason, timestamp: new Date().toISOString(), reviewer: null };
   return {

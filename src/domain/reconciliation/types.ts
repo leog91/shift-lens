@@ -1,3 +1,5 @@
+import type { WeeklyReviewHistory } from "@/lib/weekly-review";
+
 export type ShiftStatus = "extracted" | "confirmed" | "uncertain" | "manually_entered" | "dismissed";
 
 export type DismissalReason = "not_worked" | "incorrect_ocr_row";
@@ -39,6 +41,7 @@ export interface ShiftInput {
   uncertainFields?: string[];
   extraction?: ShiftExtraction | null;
   corrections?: ShiftCorrection[];
+  weeklyReviewHistory?: WeeklyReviewHistory;
   reviewHistory?: Array<{ action: "dismiss" | "restore"; reason: DismissalReason; timestamp: string; reviewer: string | null }>;
   dismissal?: { reason: DismissalReason; timestamp: string; reviewer: string | null } | null;
 }

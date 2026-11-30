@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { formatDuration, workedMinutes, shiftDurationMinutes } from "@/domain/reconciliation";
+import { openQuestion, requiresRosterFinishReview } from "@/lib/weekly-review";
+import type { LocalWeek } from "@/lib/week-data";
+import { WeeklyReviewHistory } from "./WeeklyReviewHistory";
 
 interface Employee {
   id: string;
@@ -13,19 +16,7 @@ interface RosterDocument {
   filename: string;
 }
 
-interface RosterEstimate {
-  id: string;
-  employeeId: string;
-  employeeName: string;
-  date: string;
-  startTime: string;
-  finishTime: string;
-  breakMinutes: number | null;
-  sourceDocument: string | null;
-  status: "extracted" | "confirmed" | "manually_entered";
-  rawFinishTime: string | null;
-  reviewReason: string | null;
-}
+type RosterEstimate = NonNullable<LocalWeek["rosterEstimates"]>[number];
 
 interface RosterAssignment {
   id: string;
@@ -134,7 +125,7 @@ export function RosterEstimatesClient({ weekId, weekStarting, employees, rosterD
 }
 
 function RosterEstimateRow({ estimate, weekId, readOnly }: { estimate: RosterEstimate; weekId: string; readOnly: boolean }) {
-  const needsClosingTime = estimate.status === "extracted" && /\bcl(?:ose)?\b/i.test(estimate.rawFinishTime ?? "");
+  const needsClosingTime = estimate.status === "extracted" && requiresRosterFinishReview(estimate.rawFinishTime);
   const [startTime, setStartTime] = useState(estimate.startTime);
   const [finishTime, setFinishTime] = useState(needsClosingTime && !readOnly ? "" : estimate.finishTime);
   const [breakMinutes, setBreakMinutes] = useState(estimate.breakMinutes == null ? "0" : String(estimate.breakMinutes));
@@ -151,5 +142,30 @@ function RosterEstimateRow({ estimate, weekId, readOnly }: { estimate: RosterEst
     if (!response.ok || !result.ok) { setMessage(result.error ?? "Unable to confirm estimate."); setSaving(false); return; }
     window.location.reload();
   }
-  return <tr className="border-t"><td className="p-2 font-medium">{estimate.employeeName}</td><td className="p-2">{estimate.date}</td><td className="p-2">{estimate.status === "extracted" && !readOnly ? <div className="space-y-1"><input aria-label={`Planned start for ${estimate.employeeName} ${estimate.date}`} className="block rounded border p-1" onChange={event => setStartTime(event.target.value)} type="time" value={startTime} /><input aria-label={`Planned finish for ${estimate.employeeName} ${estimate.date}`} className="block rounded border p-1" onChange={event => setFinishTime(event.target.value)} type="time" value={finishTime} /><span className="block text-xs text-stone-600">Raw finish: {estimate.rawFinishTime ?? "not retained"}</span></div> : `${estimate.startTime} - ${estimate.finishTime}`}</td><td className="p-2">{minutes == null ? gross == null ? "Times need review" : `${formatDuration(gross)} gross · break needed` : formatDuration(minutes)}</td><td className="p-2">{estimate.status === "extracted" && !readOnly ? <div className="space-y-1"><input aria-label={`Break minutes for ${estimate.employeeName} ${estimate.date}`} className="w-20 rounded border p-1" min="0" onChange={(event) => setBreakMinutes(event.target.value)} placeholder="Break" type="number" value={breakMinutes} /><button className="block rounded bg-stone-900 px-2 py-1 text-xs text-white disabled:opacity-50" disabled={saving || breakMinutes === "" || !startTime || !finishTime} onClick={confirm} type="button">Confirm estimate</button><span className="block text-xs text-amber-800">{estimate.reviewReason}</span>{message ? <span className="block text-xs text-red-700">{message}</span> : null}</div> : <span>{estimate.status === "confirmed" ? "confirmed" : estimate.status === "extracted" ? "needs review" : "manual"}</span>}</td></tr>;
+  const question = openQuestion(estimate.weeklyReviewHistory);
+  const editable = estimate.status === "extracted" && !readOnly && !question;
+  return <tr className="border-t">
+    <td className="p-2 font-medium">{estimate.employeeName}</td>
+    <td className="p-2">{estimate.date}</td>
+    <td className="p-2">{editable ? <div className="space-y-1">
+      <input aria-label={`Planned start for ${estimate.employeeName} ${estimate.date}`} className="block rounded border p-1" onChange={event => setStartTime(event.target.value)} type="time" value={startTime} />
+      <input aria-label={`Planned finish for ${estimate.employeeName} ${estimate.date}`} className="block rounded border p-1" onChange={event => setFinishTime(event.target.value)} type="time" value={finishTime} />
+      <span className="block text-xs text-stone-600">Raw finish: {estimate.rawFinishTime ?? "not retained"}</span>
+    </div> : `${estimate.startTime} - ${estimate.finishTime}`}</td>
+    <td className="p-2">{minutes == null ? gross == null ? "Times need review" : `${formatDuration(gross)} gross · break needed` : formatDuration(minutes)}</td>
+    <td className="p-2">
+      {question ? <a className="text-xs underline" href={`/weeks/${weekId}/review?queue=questions`}>Open clarification question</a>
+        : editable ? <div className="space-y-1">
+          <input aria-label={`Break minutes for ${estimate.employeeName} ${estimate.date}`} className="w-20 rounded border p-1" min="0" onChange={event => setBreakMinutes(event.target.value)} placeholder="Break" type="number" value={breakMinutes} />
+          <button className="block rounded bg-stone-900 px-2 py-1 text-xs text-white disabled:opacity-50" disabled={saving || breakMinutes === "" || !startTime || !finishTime} onClick={confirm} type="button">Confirm estimate</button>
+          <span className="block text-xs text-amber-800">{estimate.reviewReason}</span>
+          {message ? <span className="block text-xs text-red-700">{message}</span> : null}
+        </div> : <span>{estimate.status === "confirmed" ? "confirmed" : estimate.status === "extracted" ? "needs review" : "manual"}</span>}
+      {estimate.weeklyReviewHistory?.length ? <details className="mt-1 text-xs">
+        <summary>Review history</summary>
+        <p>{estimate.reviewReason}</p>
+        <WeeklyReviewHistory history={estimate.weeklyReviewHistory} />
+      </details> : null}
+    </td>
+  </tr>;
 }

@@ -11,7 +11,7 @@ export function rosterDayKey(row: { employeeId: string; date: string }) {
 export function protectRosterRefresh(baseline: Estimate[], current: Estimate[], filename: string) {
   const before = new Map(baseline.map(row => [row.id, row]));
   const protectedDays = new Set(current.filter(row => row.sourceDocument === filename && (
-    row.status !== "extracted" || row.id.startsWith("roster-vision-") || !before.has(row.id) || JSON.stringify(before.get(row.id)) !== JSON.stringify(row)
+    row.status !== "extracted" || row.weeklyReviewHistory?.length || row.id.startsWith("roster-vision-") || !before.has(row.id) || JSON.stringify(before.get(row.id)) !== JSON.stringify(row)
   )).map(rosterDayKey));
   return {
     protectedDays,

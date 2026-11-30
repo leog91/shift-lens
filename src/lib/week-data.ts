@@ -5,6 +5,7 @@ import { isLocalDataMode } from "./data-mode";
 import { getDemoWeeks } from "@/demo/database";
 import { getLocalWeeks } from "./local-sqlite-store";
 import { calendarDays } from "./week-calendar";
+import { reviewCounts, WeeklyReviewHistorySchema } from "./weekly-review";
 
 const LocalDocumentSchema = z.object({
   id: z.string(),
@@ -50,6 +51,7 @@ const LocalWeekSchema = z.object({
       coordinates: z.object({ employee: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(), start: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(), finish: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(), break: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable() })
     }).nullable().optional(),
     corrections: z.array(z.object({ previousValue: z.object({ startTime: z.string().nullable(), finishTime: z.string().nullable(), breakMinutes: z.number().int().nullable() }), newValue: z.object({ startTime: z.string().nullable(), finishTime: z.string().nullable(), breakMinutes: z.number().int().nullable() }), timestamp: z.string(), reason: z.string(), reviewer: z.string().nullable() })).optional(),
+    weeklyReviewHistory: WeeklyReviewHistorySchema.optional(),
     reviewHistory: z.array(z.object({ action: z.enum(["dismiss", "restore"]), reason: z.enum(["not_worked", "incorrect_ocr_row"]), timestamp: z.string(), reviewer: z.string().nullable() })).optional(),
     dismissal: z.object({ reason: z.enum(["not_worked", "incorrect_ocr_row"]), timestamp: z.string(), reviewer: z.string().nullable() }).nullable().optional()
   })).default([]),
@@ -64,6 +66,7 @@ const LocalWeekSchema = z.object({
     sourceDocument: z.string().nullable(),
     status: z.enum(["extracted", "confirmed", "manually_entered"]),
     rawFinishTime: z.string().nullable().default(null),
+    weeklyReviewHistory: WeeklyReviewHistorySchema.optional(),
     reviewReason: z.string().nullable().default(null)
   })).optional(),
   rosterAssignments: z.array(z.object({
@@ -97,6 +100,7 @@ const LocalWeekSchema = z.object({
 });
 
 export type LocalWeek = z.infer<typeof LocalWeekSchema>;
+export const parseLocalWeek = (week: LocalWeek) => LocalWeekSchema.parse(week);
 
 const emptyWeek: LocalWeek = {
   id: "local-week",
@@ -116,7 +120,7 @@ export function getAllWeekData(): LocalWeek[] {
   // Hosted public pages always read the fictional database. Private snapshots
   // have a separate, authenticated async read path and can never enter this API.
   if (!isLocalDataMode()) return getDemoWeeks();
-  return getLocalWeeks().map((week) => LocalWeekSchema.parse(week));
+  return getLocalWeeks().map(parseLocalWeek);
 }
 
 export function getWeekData(weekId?: string): LocalWeek {
@@ -135,7 +139,7 @@ export function getWeeks() {
       documents: week.documents.length,
       missingDailySheetDates: missingDailySheetDates(week),
       days: calendarDays(week),
-      openReviewItems: week.reviewItems.length,
+      reviewCounts: reviewCounts(week),
       discrepancies: 0
     }))
     .sort((a, b) => b.weekStarting.localeCompare(a.weekStarting));

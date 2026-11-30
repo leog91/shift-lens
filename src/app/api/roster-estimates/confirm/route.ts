@@ -4,6 +4,7 @@ import { workedMinutes } from "@/domain/reconciliation";
 import { requireLocalDataMode } from "@/lib/data-mode";
 import { writeWeekById } from "@/lib/local-week-store";
 import { getWeekData } from "@/lib/week-data";
+import { openQuestion } from "@/lib/weekly-review";
 
 const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const ConfirmRosterEstimateSchema = z.object({
@@ -19,6 +20,8 @@ export async function POST(request: NextRequest) {
     if (week.id !== input.weekId) throw new Error("Week was not found.");
     const estimate = (week.rosterEstimates ?? []).find((item) => item.id === input.estimateId);
     if (!estimate) throw new Error("Roster estimate was not found.");
+    if (openQuestion(estimate.weeklyReviewHistory)) throw new Error("Answer the open question in the weekly review queue before confirming.");
+    if (estimate.status === "confirmed") return NextResponse.json({ ok: true });
     const startTime = input.startTime ?? estimate.startTime;
     const finishTime = input.finishTime ?? estimate.finishTime;
     if (workedMinutes(startTime, finishTime, input.breakMinutes) == null) throw new Error("Break must be shorter than the shift duration.");
