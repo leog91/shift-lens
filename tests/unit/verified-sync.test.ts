@@ -3,9 +3,9 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { LocalWeek } from "@/lib/week-data";
-import { projectVerifiedData, SyncEnvelopeSchema } from "@/lib/sync/projection";
+import { projectVerifiedData, publishedId, SyncEnvelopeSchema } from "@/lib/sync/projection";
 import { localSyncConfig } from "@/lib/sync/config";
-import { startVerifiedSyncWorker, syncVerifiedData } from "@/lib/sync/worker";
+import { startVerifiedSyncWorker, syncTarget, syncVerifiedData, weekSyncStatuses } from "@/lib/sync/worker";
 import { closeLocalDatabase, getLocalWeeks, prepareLocalSync, writeLocalWeek, writeLocalWeeks } from "@/lib/local-sqlite-store";
 
 const sourceId = "11111111-1111-4111-8111-111111111111";
@@ -165,6 +165,46 @@ describe("durable automatic sync", () => {
     });
     await syncVerifiedData(fetcher);
     expect(prepareLocalSync()).toMatchObject({ revision: 2, acknowledged_revision: 1 });
+    expect(weekSyncStatuses(prepareLocalSync()!, syncTarget(localSyncConfig()!))[publishedId("week", week.id)])
+      .toEqual({ label: "Pending sync", canOpen: true });
+  });
+  test("keeps unchanged weeks synced when a different week is pending or fails", async () => {
+    const changed = fictionalWeek();
+    const unchanged = { ...fictionalWeek(), id: "another-week", weekStarting: "2026-07-13", shifts: [], payroll: [] };
+    const target = syncTarget(localSyncConfig()!);
+    const changedId = publishedId("week", changed.id);
+    const unchangedId = publishedId("week", unchanged.id);
+    writeLocalWeeks([changed, unchanged]);
+    expect(weekSyncStatuses(prepareLocalSync()!, target)[changedId]).toEqual({ label: "Pending sync", canOpen: false });
+    await syncVerifiedData(vi.fn<typeof fetch>().mockResolvedValue(Response.json({ revision: 1 })));
+
+    changed.shifts[0].breakMinutes = 60;
+    writeLocalWeek(changed);
+    expect(weekSyncStatuses(prepareLocalSync()!, target)).toEqual({
+      [changedId]: { label: "Pending sync", canOpen: true },
+      [unchangedId]: { label: "Synced", canOpen: true }
+    });
+    await syncVerifiedData(vi.fn<typeof fetch>().mockRejectedValue(new Error("offline")));
+    expect(weekSyncStatuses(prepareLocalSync()!, target)).toEqual({
+      [changedId]: { label: "Sync failed", canOpen: true },
+      [unchangedId]: { label: "Synced", canOpen: true }
+    });
+    await syncVerifiedData(vi.fn<typeof fetch>().mockResolvedValue(Response.json({ revision: 2 })));
+    expect(weekSyncStatuses(prepareLocalSync()!, target)[changedId]).toEqual({ label: "Synced", canOpen: true });
+  });
+  test("preserves per-week acknowledgements when an already synced profile is upgraded", async () => {
+    const week = fictionalWeek();
+    writeLocalWeek(week);
+    await syncVerifiedData(vi.fn<typeof fetch>().mockResolvedValue(Response.json({ revision: 1 })));
+    closeLocalDatabase();
+    const database = new Database(join(directory, "data", "shiftlens.sqlite"));
+    database.exec("ALTER TABLE verified_sync_outbox DROP COLUMN acknowledged_weeks_json");
+    database.close();
+
+    writeLocalWeek({ ...week, id: "new-week", weekStarting: "2026-07-13", shifts: [], payroll: [] });
+    const statuses = weekSyncStatuses(prepareLocalSync()!, syncTarget(localSyncConfig()!));
+    expect(statuses[publishedId("week", week.id)]).toEqual({ label: "Synced", canOpen: true });
+    expect(statuses[publishedId("week", "new-week")]).toEqual({ label: "Pending sync", canOpen: false });
   });
   test("no network requests in demo/hosted modes or with sync disabled", async () => {
     const fetcher = vi.fn<typeof fetch>();

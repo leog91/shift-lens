@@ -4,7 +4,7 @@ import { normaliseTime, parseClockMinutes } from "./time";
 import { comparePlannedAndActual } from "./planned";
 
 export type InsightBasis = "actual" | "planned";
-export type InsightPeriod = "all" | "month" | "three_months";
+export type InsightPeriod = "all" | "month" | "three_months" | "week";
 type Interval = [number, number];
 type RecordShift = { employeeId: string; employeeName: string; date: string; startTime: string; finishTime: string };
 const DAY = 86_400_000;
@@ -22,7 +22,12 @@ export function mondayOf(date: string) {
   return d.toISOString().slice(0, 10);
 }
 
-export function insightRange(period: InsightPeriod, month: string, asOf: string) {
+export function insightRange(period: InsightPeriod, month: string, asOf: string, weekStarting?: string) {
+  if (period === "week") {
+    const from = weekStarting && isInsightDate(weekStarting) ? weekStarting : mondayOf(asOf);
+    const sunday = new Date(Date.parse(`${from}T00:00:00Z`) + 6 * DAY).toISOString().slice(0, 10);
+    return { from, to: sunday < asOf ? sunday : asOf };
+  }
   if (period === "month") {
     const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : asOf.slice(0, 7);
     const [year, m] = valid.split("-").map(Number);
@@ -63,8 +68,8 @@ function eligibleShifts(weeks: LocalWeek[], basis: InsightBasis): RecordShift[] 
   });
 }
 
-export function buildShiftInsights(weeks: LocalWeek[], options: { basis: InsightBasis; period: InsightPeriod; month: string; asOf: string }) {
-  const range = insightRange(options.period, options.month, options.asOf);
+export function buildShiftInsights(weeks: LocalWeek[], options: { basis: InsightBasis; period: InsightPeriod; month: string; asOf: string; weekStarting?: string }) {
+  const range = insightRange(options.period, options.month, options.asOf, options.weekStarting);
   const eligible = eligibleShifts(weeks, options.basis).filter(s => isInsightDate(s.date) && s.date <= options.asOf).map(s => ({
     ...s, startTime: normaliseTime(s.startTime)!, finishTime: normaliseTime(s.finishTime)!
   }));

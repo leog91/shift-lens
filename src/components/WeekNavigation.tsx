@@ -37,6 +37,7 @@ export function WeekNavigation({ weekId, weeks }: { weekId: string; weeks: Week[
       </div>
       <div className="week-sections">
         {sections.map((section) => <Link href={`/weeks/${weekId}${section.href}`} key={section.href || "overview"}>{section.label}</Link>)}
+        <Link href={{ pathname: "/insights", query: { period: `week:${weekId}` } }}>Shift insights</Link>
       </div>
     </nav>
   );

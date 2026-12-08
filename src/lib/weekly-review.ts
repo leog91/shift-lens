@@ -58,9 +58,14 @@ export function openQuestion(history?: WeeklyReviewHistory) {
   return last?.action === "flag" ? last : null;
 }
 
+export function outstandingActualFields(row: Actual, questionField = openQuestion(row.weeklyReviewHistory)?.field) {
+  return ReviewFieldSchema.options.filter(field => row[field] == null || row[field] === "" || row.uncertainFields?.includes(field) || questionField === field);
+}
+
 export function reviewEntries(week: Pick<LocalWeek, "shifts" | "rosterEstimates">): ReviewEntry[] {
   return [
-    ...week.shifts.filter(row => row.status === "uncertain" || row.status === "extracted").map(row => ({ kind: "actual" as const, row })),
+    ...week.shifts.filter(row => row.status !== "dismissed" &&
+      (row.status === "uncertain" || row.status === "extracted" || outstandingActualFields(row).length)).map(row => ({ kind: "actual" as const, row })),
     ...(week.rosterEstimates ?? []).filter(row => row.status === "extracted").map(row => ({ kind: "planned" as const, row }))
   ];
 }

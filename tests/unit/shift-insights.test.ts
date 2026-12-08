@@ -68,6 +68,21 @@ describe("shift insights", () => {
     expect(insightRange("three_months", "", "2026-05-31").from).toBe("2026-02-28");
     expect(insightRange("month", "2026-02", "2026-11-16")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
   });
+  it("limits selected-week staffing and shift starts across a month boundary", () => {
+    const records = week([
+      shift("a", "2026-11-29", "22:00", "02:00"),
+      shift("b", "2026-11-30", "01:00", "04:00"),
+      shift("b", "2026-12-06", "22:00", "02:00"),
+      shift("c", "2026-12-07", "01:00", "04:00")
+    ]);
+    const result = buildShiftInsights([records], { ...options, period: "week", weekStarting: "2026-11-30", asOf: "2026-12-08" });
+    expect(result.range).toEqual({ from: "2026-11-30", to: "2026-12-06" });
+    expect(result.daily.map(d => d.date)).toEqual(["2026-11-30", "2026-12-06"]);
+    expect(result.pairs).toHaveLength(1);
+    expect(result.pairs[0]).toMatchObject({ employeeIds: ["a", "b"], overlapMinutes: 60 });
+    expect(result.people.map(person => [person.employeeId, person.recordedDays])).toEqual([["a", 0], ["b", 2], ["c", 0]]);
+    expect(insightRange("week", "", "2026-12-03", "2026-11-30").to).toBe("2026-12-03");
+  });
   it("does not turn invalid dates or outstanding actual reviews into statistics", () => {
     const w = week([shift("a", "2026-02-31", "09:00", "16:00"), shift("b", "2026-11-09", "09:00", "16:00")]);
     w.reviewItems.push({ id: "review", employeeName: "Fictional b", filename: "fictional.jpg", reviewType: "actual_hours", raw: "?", proposed: null, reason: "Needs checking" });

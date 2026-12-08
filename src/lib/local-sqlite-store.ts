@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import Database from "better-sqlite3";
 import type { LocalWeek } from "./week-data";
 import { localProfilePath } from "./local-profile";
-import { projectVerifiedData } from "./sync/projection";
+import { projectVerifiedData, publishedWeekHashes } from "./sync/projection";
 
 type WeekRow = { id: string; week_starting: string; status: string };
 type EmployeeRow = { id: string; display_name: string; active: number };
@@ -167,10 +167,23 @@ function createDatabase(path: string) {
       payload_hash TEXT NOT NULL,
       acknowledged_revision INTEGER NOT NULL DEFAULT 0,
       acknowledged_target TEXT,
+      acknowledged_weeks_json TEXT,
       last_synced_at TEXT,
       last_error TEXT
     );
   `);
+  const hasWeekAcknowledgements = () => (database.prepare("PRAGMA table_info(verified_sync_outbox)").all() as Array<{ name: string }>)
+    .some(column => column.name === "acknowledged_weeks_json");
+  if (!hasWeekAcknowledgements()) {
+    database.transaction(() => {
+      if (hasWeekAcknowledgements()) return;
+      database.exec("ALTER TABLE verified_sync_outbox ADD COLUMN acknowledged_weeks_json TEXT");
+      const synced = database.prepare(`SELECT payload_json FROM verified_sync_outbox
+        WHERE revision = acknowledged_revision AND acknowledged_target IS NOT NULL`).get() as { payload_json: string } | undefined;
+      if (synced) database.prepare("UPDATE verified_sync_outbox SET acknowledged_weeks_json = ? WHERE id = 1")
+        .run(JSON.stringify(publishedWeekHashes(synced.payload_json)));
+    }).immediate();
+  }
   const payrollColumns = database.prepare("PRAGMA table_info(local_payroll_entries)").all() as Array<{ name: string }>;
   if (!payrollColumns.some(column => column.name === "verified")) database.exec("ALTER TABLE local_payroll_entries ADD COLUMN verified INTEGER NOT NULL DEFAULT 0");
   const shiftColumns = database.prepare("PRAGMA table_info(local_shifts)").all() as Array<{ name: string }>;
@@ -537,7 +550,8 @@ export function resolveLocalRosterName(input: { rawName: string; employeeId?: st
 
 export type LocalSyncState = {
   revision: number; payload_json: string; acknowledged_revision: number;
-  acknowledged_target: string | null; last_synced_at: string | null; last_error: string | null;
+  acknowledged_target: string | null; acknowledged_weeks_json: string | null;
+  last_synced_at: string | null; last_error: string | null;
 };
 
 function queueVerifiedSnapshot(database: Database.Database) {
@@ -564,10 +578,11 @@ export function readLocalSyncState() {
     Pick<LocalSyncState, "revision" | "acknowledged_revision" | "acknowledged_target"> | undefined);
 }
 
-export function recordLocalSyncResult(revision: number, target: string, error: string | null) {
+export function recordLocalSyncResult({ revision, payload_json }: Pick<LocalSyncState, "revision" | "payload_json">, target: string, error: string | null) {
   withDatabase(database => {
     if (error) database.prepare("UPDATE verified_sync_outbox SET last_error = ? WHERE id = 1 AND revision = ?").run(error, revision);
-    else database.prepare(`UPDATE verified_sync_outbox SET acknowledged_revision = ?, acknowledged_target = ?, last_synced_at = ?, last_error = NULL
-      WHERE id = 1 AND acknowledged_revision <= ?`).run(revision, target, new Date().toISOString(), revision);
+    else database.prepare(`UPDATE verified_sync_outbox SET acknowledged_revision = ?, acknowledged_target = ?, acknowledged_weeks_json = ?,
+      last_synced_at = ?, last_error = CASE WHEN revision = ? THEN NULL ELSE last_error END
+      WHERE id = 1 AND acknowledged_revision <= ?`).run(revision, target, JSON.stringify(publishedWeekHashes(payload_json)), new Date().toISOString(), revision, revision);
   });
 }

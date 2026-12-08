@@ -38,10 +38,15 @@ export const SyncEnvelopeSchema = z.strictObject({
   snapshot: PublishedSnapshotSchema
 });
 
-function publishedId(kind: string, value: string) {
+export function publishedId(kind: string, value: string) {
   // Existing OCR shift IDs embed document IDs derived from filenames. Never
   // transmit those identifiers verbatim, even when the row itself is verified.
   return createHash("sha256").update(`${kind}\n${value}`).digest("hex");
+}
+
+export function publishedWeekHashes(payload: string): Record<string, string> {
+  const { weeks } = JSON.parse(payload) as PublishedSnapshot;
+  return Object.fromEntries(weeks.map(week => [week.id, createHash("sha256").update(JSON.stringify(week)).digest("hex")]));
 }
 
 // Explicit allowlist. Never spread local objects across this privacy boundary.

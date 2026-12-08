@@ -4,6 +4,8 @@ import { CreateManualWeekForm } from "@/components/WeekListClient";
 import { WeeksCalendar } from "@/components/WeeksCalendar";
 import { WeeksYear } from "@/components/WeeksYear";
 import { isCalendarMonth, isCalendarYear } from "@/lib/week-calendar";
+import { WeekSyncStatus } from "@/components/SyncStatus";
+import { publishedId } from "@/lib/sync/projection";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,7 @@ function weekRange(weekStarting: string) {
 
 export default async function WeeksPage({ searchParams }: { searchParams: Promise<{ view?: string; month?: string; year?: string }> }) {
   const weeks = getWeeks();
+  const local = isLocalDataMode();
   const query = await searchParams;
   const calendar = query.view === "calendar";
   const yearly = query.view === "year";
@@ -32,7 +35,7 @@ export default async function WeeksPage({ searchParams }: { searchParams: Promis
         <h1>Weeks</h1>
         <p>Choose a week to review its source documents, confirmed actual hours, and comparison.</p>
       </div>
-      <CreateManualWeekForm readOnly={!isLocalDataMode()} />
+      <CreateManualWeekForm readOnly={!local} />
       <div className="weeks-view-toolbar">
         <p><strong>{weeks.length}</strong> recorded week{weeks.length === 1 ? "" : "s"}<span> · Browse your daily sheets</span></p>
         <nav className="weeks-view-switch" aria-label="Weeks view">
@@ -53,7 +56,10 @@ export default async function WeeksPage({ searchParams }: { searchParams: Promis
                 <h2><a className="hover:underline" href={`/weeks/${week.id}`}>Week starting {week.weekStarting}</a></h2>
                 <p className={week.missingDailySheetDates.length === 0 ? "week-coverage complete" : "week-coverage"}>{week.missingDailySheetDates.length === 0 ? "All daily sheets loaded" : `${week.missingDailySheetDates.length} daily sheet${week.missingDailySheetDates.length === 1 ? "" : "s"} still missing`}</p>
               </div>
-              <span className={week.status === "confirmed" ? "week-status ready" : "week-status"}>{week.status.replace("_", " ")}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={week.status === "confirmed" ? "week-status ready" : "week-status"}>{week.status.replace("_", " ")}</span>
+                {local && <WeekSyncStatus id={publishedId("week", week.id)} />}
+              </div>
             </div>
             <div className="week-card-footer">
               <div className="week-metrics">

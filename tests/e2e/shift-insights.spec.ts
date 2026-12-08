@@ -30,6 +30,24 @@ test("WhatsApp export contains paper requests, not employee or payroll informati
   await expect(page.getByRole("button", { name: "Download text file" })).toBeVisible();
 });
 
+test("previous and next week preserve the applied insights filters", async ({ page }) => {
+  await page.goto("/insights?period=week%3Ademo-week-27&basis=planned&weekday=5");
+  const employee = page.getByRole("combobox", { name: "Insights employee" });
+  const employeeId = await employee.locator("option").nth(1).getAttribute("value");
+  expect(employeeId).toBeTruthy();
+  await employee.selectOption(employeeId!);
+  await page.getByRole("button", { name: "Apply insight filters" }).click();
+  await expect(page).toHaveURL(/employee=[^&]+/);
+  await page.getByRole("link", { name: /Previous week/ }).click();
+  await expect(page.getByRole("combobox", { name: "Insights period" })).not.toHaveValue("week:demo-week-27");
+  await expect(employee).toHaveValue(employeeId!);
+  await expect(page.getByRole("combobox", { name: "Insights data source" })).toHaveValue("planned");
+  await expect(page.getByRole("combobox", { name: "Staffing weekday" })).toHaveValue("5");
+  await page.getByRole("link", { name: /Next week/ }).click();
+  await expect(page.getByRole("combobox", { name: "Insights period" })).toHaveValue("week:demo-week-27");
+  await expect(employee).toHaveValue(employeeId!);
+});
+
 test("coworker and employee-pattern columns toggle numeric and alphabetical sorting", async ({ page }) => {
   await page.goto("/insights?period=all");
   const coworkers = page.getByRole("table", { name: "Coworker overlap" });

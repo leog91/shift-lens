@@ -6,6 +6,11 @@ test("flag an unclear start, review the next shift, and confirm the answer from 
   const week = page.getByRole("article", { name: "Week starting 2026-07-27" });
   await expect(page.getByRole("article").first()).toHaveAccessibleName("Week starting 2026-07-27");
   await week.getByRole("link", { name: "2 actual shifts awaiting review" }).click();
+  const missing = page.getByRole("region", { name: "What still needs checking?" });
+  await expect(missing.getByText("2026-07-27")).toBeVisible();
+  await expect(missing.getByText(/Start time/)).toBeVisible();
+  await missing.getByRole("link", { name: "Fictional one", exact: true }).click();
+  await expect(page).toHaveURL(/row=ocr-clarification#review-entry/);
   await expect(page.getByText("Actual worked time", { exact: true })).toBeVisible();
   await expect(page.locator("[data-source-field=employee]")).toBeVisible();
   await page.getByRole("button", { name: "Flag a field" }).click();
@@ -35,6 +40,7 @@ test("flag an unclear start, review the next shift, and confirm the answer from 
   await page.getByLabel("Answer provenance (who or what supplied it)").fill("Fictional supervisor checked the original paper.");
   await page.getByRole("button", { name: "Confirm answer and next" }).click();
   await expect(page.getByText("No open questions.", { exact: true })).toBeVisible();
+  await expect(missing.getByRole("link", { name: "Fictional one", exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("link", { name: "Open questions (0)" })).toBeVisible();
   await page.getByRole("link", { name: "Confirmed hours", exact: true }).click();

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { z } from "zod";
 import { formatDuration } from "@/domain/reconciliation/time";
-import { openQuestion, proposedReviewValues, requiresRosterFinishReview, reviewClock, reviewFields, reviewFilter, reviewMinutes, type ReviewFilter, type ReviewEntry, type ReviewField } from "@/lib/weekly-review";
+import { openQuestion, outstandingActualFields, proposedReviewValues, requiresRosterFinishReview, reviewClock, reviewFields, reviewFilter, reviewMinutes, type ReviewFilter, type ReviewEntry, type ReviewField } from "@/lib/weekly-review";
 import type { SaveWeeklyReviewSchema } from "@/lib/weekly-review-save";
 import type { LocalWeek } from "@/lib/week-data";
 import { ReviewQueueClient } from "./ReviewQueueClient";
@@ -24,16 +24,16 @@ const fields = Object.entries(reviewFields) as [ReviewField, string][];
 const primary = "rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-50";
 const secondary = "rounded border px-3 py-2 disabled:opacity-50";
 
-export function WeeklyReviewClient({ weekId, entries, reviewItems, filter, readOnly }: {
-  weekId: string; entries: Entry[]; reviewItems: LocalWeek["reviewItems"]; filter: ReviewFilter; readOnly: boolean;
+export function WeeklyReviewClient({ weekId, entries, reviewItems, filter, initialEntry, readOnly }: {
+  weekId: string; entries: Entry[]; reviewItems: LocalWeek["reviewItems"]; filter: ReviewFilter; initialEntry?: string; readOnly: boolean;
 }) {
-  const [saved, setSaved] = useState<Record<string, Action["action"]>>({});
-  const [selected, setSelected] = useState("");
+  const [saved, setSaved] = useState<Record<string, Action>>({});
+  const [selected, setSelected] = useState(initialEntry ?? "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const counts = { actual: 0, planned: 0, questions: 0, other: reviewItems.length };
   const queue = entries.filter(entry => {
-    const action = saved[entry.version];
+    const action = saved[entry.version]?.action;
     if (action !== "confirm") counts[action === "flag" ? "questions" : reviewFilter(entry)]++;
     return !action && reviewFilter(entry) === filter;
   });
@@ -46,6 +46,7 @@ export function WeeklyReviewClient({ weekId, entries, reviewItems, filter, readO
           key={tab} aria-current={filter === tab ? "page" : undefined} href={`?queue=${tab}`}>{tabs[tab]} ({counts[tab]})</a>)}
     </nav>
     {readOnly ? <p className="demo-notice">Demo account: review entries are read-only.</p> : null}
+    <OutstandingActualFields entries={entries} saved={saved} onSelect={(version, tab) => { if (tab === filter) setSelected(version); }} />
     <p className="text-sm font-medium text-green-800" role="status">{message}</p>
     {filter === "other" ? <ReviewQueueClient weekId={weekId} reviewItems={reviewItems} readOnly={readOnly} />
       : active ? <>
@@ -58,7 +59,7 @@ export function WeeklyReviewClient({ weekId, entries, reviewItems, filter, readO
             </option>)}
           </select>
         </label>
-        <article className="grid min-w-0 items-start gap-4 rounded-lg border bg-white p-4 md:grid-cols-2">
+        <article id="review-entry" tabIndex={-1} className="grid min-w-0 scroll-mt-4 items-start gap-4 rounded-lg border bg-white p-4 md:grid-cols-2">
           <ReviewCard key={active.version} weekId={weekId} entry={active} readOnly={readOnly} onBusy={setBusy}
             onSaved={(action, result) => {
               setSaved(current => ({ ...current, [active.version]: action }));
@@ -80,8 +81,40 @@ export function WeeklyReviewClient({ weekId, entries, reviewItems, filter, readO
   </div>;
 }
 
+function OutstandingActualFields({ entries, saved, onSelect }: {
+  entries: Entry[]; saved: Record<string, Action>; onSelect: (version: string, queue: ReviewFilter) => void;
+}) {
+  const byDay = new Map<string, { id: string; version: string; employee: string; labels: string[]; queue: ReviewFilter }[]>();
+  for (const entry of entries) {
+    const action = saved[entry.version];
+    if (entry.kind !== "actual" || action?.action === "confirm") continue;
+    const { row } = entry;
+    const questionField = action?.action === "flag" ? action.field : openQuestion(row.weeklyReviewHistory)?.field;
+    const labels = outstandingActualFields(row, questionField).map(field => reviewFields[field]);
+    if (!labels.length) continue;
+    const day = byDay.get(row.date) ?? [];
+    day.push({ id: row.id, version: entry.version, employee: row.employeeName, labels, queue: questionField ? "questions" : "actual" });
+    byDay.set(row.date, day);
+  }
+  return <section className="space-y-2 rounded-lg border bg-white p-4" aria-labelledby="needs-checking">
+    <h2 id="needs-checking" className="text-lg font-semibold">What still needs checking?</h2>
+    {byDay.size === 0 ? <p className="text-sm text-stone-600">No actual shifts have missing or uncertain start times, finish times, or breaks.</p>
+      : <div className="max-h-72 space-y-3 overflow-y-auto text-sm">
+        {[...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, rows]) => <div key={date}>
+          <h3 className="font-semibold"><time dateTime={date}>{date}</time></h3>
+          <ul className="list-inside list-disc">
+            {rows.map(row => <li key={row.id}><a className="font-medium text-blue-800 underline" href={`?${new URLSearchParams({ queue: row.queue, row: row.id })}#review-entry`}
+              onClick={() => onSelect(row.version, row.queue)}>
+              {row.employee}
+            </a> — {row.labels.join(", ")}</li>)}
+          </ul>
+        </div>)}
+      </div>}
+  </section>;
+}
+
 function ReviewCard({ weekId, entry, readOnly, onBusy, onSaved }: {
-  weekId: string; entry: Entry; readOnly: boolean; onBusy: (busy: boolean) => void; onSaved: (action: Action["action"], message: string) => void;
+  weekId: string; entry: Entry; readOnly: boolean; onBusy: (busy: boolean) => void; onSaved: (action: Action, message: string) => void;
 }) {
   const { row, kind, document } = entry;
   const question = openQuestion(row.weeklyReviewHistory);
@@ -126,7 +159,7 @@ function ReviewCard({ weekId, entry, readOnly, onBusy, onSaved }: {
       });
       const result = await response.json() as { ok: boolean; message?: string; error?: string };
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Unable to save review.");
-      onSaved(action.action, result.message ?? "Saved locally.");
+      onSaved(action, result.message ?? "Saved locally.");
     } catch (failure) {
       setError(failure instanceof TypeError || (failure instanceof DOMException && failure.name === "TimeoutError")
         ? "No save response received." : failure instanceof Error ? failure.message : "Unable to save review.");
