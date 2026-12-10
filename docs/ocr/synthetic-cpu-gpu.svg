@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="270" viewBox="0 0 720 270" role="img" aria-labelledby="title description">
+  <title id="title">PP-OCRv6 synthetic-sheet latency on CPU and RTX 4070</title>
+  <desc id="description">Warm median was 12.353 seconds on CPU and 0.178 seconds on RTX 4070. First extraction was 16.184 seconds on CPU and 3.550 seconds on RTX 4070. Both used the same weights and preprocessing.</desc>
+  <rect x="1" y="1" width="718" height="268" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="system-ui, sans-serif" fill="#0f172a">
+    <text x="24" y="32" font-size="21" font-weight="700">Same PP-OCRv6 pipeline, different device</text>
+    <text x="24" y="55" font-size="13" fill="#475569">One fictional daily sheet · latency in seconds · logarithmic scale</text>
+    <g stroke="#cbd5e1">
+      <path d="M170 68V226 M320 68V226 M470 68V226 M620 68V226"/>
+    </g>
+    <g font-size="13">
+      <text x="24" y="104" font-weight="600">Warm median</text>
+      <text x="24" y="181" font-weight="600">First extraction</text>
+      <rect x="170" y="76" width="314" height="20" rx="3" fill="#475569"/>
+      <text x="492" y="91">CPU 12.353 s</text>
+      <rect x="170" y="103" width="38" height="20" rx="3" fill="#0369a1"/>
+      <text x="216" y="118">GPU 0.178 s</text>
+      <rect x="170" y="153" width="331" height="20" rx="3" fill="#475569"/>
+      <text x="509" y="168">CPU 16.184 s</text>
+      <rect x="170" y="180" width="233" height="20" rx="3" fill="#0369a1"/>
+      <text x="411" y="195">GPU 3.550 s</text>
+    </g>
+    <g font-size="12" text-anchor="middle" fill="#475569">
+      <text x="170" y="244">0.1 s</text>
+      <text x="320" y="244">1 s</text>
+      <text x="470" y="244">10 s</text>
+      <text x="620" y="244">100 s</text>
+    </g>
+  </g>
+</svg>

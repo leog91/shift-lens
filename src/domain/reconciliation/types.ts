@@ -1,4 +1,5 @@
 import type { WeeklyReviewHistory } from "@/lib/weekly-review";
+import type { OcrProvenance } from "@/extraction/ocr-config";
 
 export type ShiftStatus = "extracted" | "confirmed" | "uncertain" | "manually_entered" | "dismissed";
 
@@ -16,6 +17,7 @@ export interface ShiftExtraction {
   imageWidth?: number | null;
   imageHeight?: number | null;
   providerName: string;
+  provenance?: OcrProvenance | null;
   extractedAt: string;
   rawEmployeeName: string | null;
   rawDate: string | null;

@@ -45,6 +45,11 @@ const ocr = createServer(async (req, res) => {
   if (req.url === '/health') return res.end(JSON.stringify({ ocrEngineAvailable: true }));
   let raw = ''; for await (const chunk of req) raw += chunk;
   const body = JSON.parse(raw);
+  if (req.url === '/capabilities/test') return res.end(JSON.stringify({
+    configuration: body, runtime: 'paddle-static', method: 'coordinate-table', executionDevice: 'cpu',
+    effectivePreprocessing: body.preprocessing, detectionModel: 'Fictional detector', recognitionModel: 'Fictional recognizer',
+    versions: { paddleocr: 'test' }, cpuThreads: 2
+  }));
   await new Promise((resolve) => setTimeout(resolve, 300));
   const cell = (rawValue) => ({ rawValue, normalisedValue: rawValue, confidence: 1 });
   res.end(JSON.stringify({ documentType: 'daily_sheet', date: body.expectedDate, providerName: 'fixture', imageWidth: 600, imageHeight: 1200, qualityWarnings: [], detectedText: [], unresolvedFields: [], rows: [{ rowIndex: 99, rawEmployeeName: 'Fictional one', matchedEmployeeId: 'one', employeeMatchConfidence: 1, start: cell('10:00'), finish: cell('18:00'), break: { ...cell('0'), minutes: 0 }, reviewRequired: true, reviewReasons: [] }] }));

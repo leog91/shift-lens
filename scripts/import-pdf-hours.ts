@@ -9,13 +9,16 @@ import { getLocalWeeks, writeLocalWeek, closeLocalDatabase } from "../src/lib/lo
 import { localProfileDirectory } from "../src/lib/local-profile";
 import { requireLocalDataMode } from "../src/lib/data-mode";
 import type { LocalWeek } from "../src/lib/week-data";
+import type { OcrProvenance } from "../src/extraction/ocr-config";
 
 requireLocalDataMode();
 const directory = resolve(process.argv[2] ?? "");
 const mode = process.argv[3];
 if (!existsSync(join(directory, "manifest.json")) || !["--prepare", "--apply", "--refresh-proposals"].includes(mode)) throw new Error("Supply a rendered PDF inbox directory and --prepare, --apply or --refresh-proposals.");
 const manifest = JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8")) as { sha256: string; pages: { page: number; filename: string }[] };
-const cache = join(directory, "ocr");
+const checkpointId = process.argv[5];
+if (process.argv.length > 4 && (process.argv[4] !== "--checkpoints" || !checkpointId || !/^[a-f0-9]{32}$/.test(checkpointId))) throw new Error("Supply a configured checkpoint ID.");
+const cache = join(directory, "ocr", checkpointId ?? "");
 mkdirSync(cache, { recursive: true });
 const employees = [...new Map(getLocalWeeks().flatMap(w => w.employees).map(e => [e.id, e])).values()];
 if (mode === "--prepare") {
@@ -24,7 +27,7 @@ if (mode === "--prepare") {
 } else {
   type Value = { rawValue: string | null; normalisedValue?: string | null; minutes: number | null; confidence: number | null; boundingBox: { x: number; y: number; width: number; height: number } | null };
   type Row = { rowIndex: number; rawEmployeeName: string | null; matchedEmployeeId: string; matchedEmployeeName: string; employeeMatchConfidence: number | null; employeeBoundingBox: Value["boundingBox"]; start: Value | null; finish: Value | null; break: Value | null; reviewReasons: string[] };
-  type Page = { date: string | null; rawDate?: string | null; dateReview?: { date: string; rawDate: string; reason: string }; imageWidth: number; imageHeight: number; rows: Row[] };
+  type Page = { date: string | null; rawDate?: string | null; dateReview?: { date: string; rawDate: string; reason: string }; imageWidth: number; imageHeight: number; rows: Row[]; provenance?: OcrProvenance; extractedAt?: string };
   const report = { importedDocuments: 0, importedRows: 0, preservedExistingRows: 0, pendingPages: [] as number[], missingCheckpoints: [] as number[], pagesNeedingRowReview: [] as number[] };
   for (const entry of manifest.pages) {
     const checkpoint = join(cache, `page-${String(entry.page).padStart(3, "0")}.json`);
@@ -50,7 +53,7 @@ if (mode === "--prepare") {
     } else {
       // Only refresh our disposable proposals. Manual corrections, confirmations,
       // dismissals, and rows from other evidence always win over a rerun.
-      week.shifts = week.shifts.filter(s => !(s.sourceDocumentId === documentId && s.id.startsWith(`ocr-${documentId}-`) && s.status === "uncertain" && !s.corrections?.length && !s.reviewHistory?.length && !s.dismissal));
+      week.shifts = week.shifts.filter(s => !(s.sourceDocumentId === documentId && s.id.startsWith(`ocr-${documentId}-`) && s.status === "uncertain" && !s.corrections?.length && !s.reviewHistory?.length && !s.weeklyReviewHistory?.length && !s.dismissal));
       const warning = "Few or no employee labels detected. The sheet may be cropped or obscured; check for missing worked rows manually.";
       if (page.rows.length < 12 && !existingDocument.qualityWarnings.includes(warning)) existingDocument.qualityWarnings.push(warning);
     }
@@ -69,7 +72,7 @@ if (mode === "--prepare") {
       week.shifts.push({ id: `ocr-${documentId}-${employee.id}`, employeeId: employee.id, employeeName: employee.displayName, date: page.date,
         startTime, finishTime, breakMinutes: row.break?.minutes ?? null, status: "uncertain", sourceDocument: filename, sourceDocumentId: documentId, sourceRowId: String(row.rowIndex),
         uncertainFields: ["startTime", "finishTime", "breakMinutes", ...(employee.id.startsWith("pdf-employee-") || row.reviewReasons.some(r => r.includes("approximately")) ? ["employeeName"] : [])],
-        extraction: { imageWidth: page.imageWidth, imageHeight: page.imageHeight, providerName: "paddle-ocr", extractedAt: new Date().toISOString(), rawEmployeeName: row.rawEmployeeName, rawDate: page.rawDate ?? null,
+        extraction: { imageWidth: page.imageWidth, imageHeight: page.imageHeight, providerName: "paddle-ocr", provenance: page.provenance, extractedAt: page.extractedAt ?? new Date().toISOString(), rawEmployeeName: row.rawEmployeeName, rawDate: page.rawDate ?? null,
           rawStartTime: row.start?.rawValue ?? null, rawFinishTime: row.finish?.rawValue ?? null, rawBreak: row.break?.rawValue ?? null,
           confidences: { employee: row.employeeMatchConfidence, start: row.start?.confidence ?? null, finish: row.finish?.confidence ?? null, break: row.break?.confidence ?? null },
           coordinates: { employee: row.employeeBoundingBox, start: row.start?.boundingBox ?? null, finish: row.finish?.boundingBox ?? null, break: row.break?.boundingBox ?? null } }, corrections: [] });

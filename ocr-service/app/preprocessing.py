@@ -29,11 +29,11 @@ def preprocess_image(path: str) -> tuple[np.ndarray, dict]:
     return sharpened, metadata
 
 
-def save_processed_preview(image: np.ndarray, original_path: str) -> str:
+def save_processed_preview(image: np.ndarray, original_path: str, directory: Path = Path("extracted")) -> str:
     source = Path(original_path)
     # Two weeks can both hold a "sheet.jpg", so keep the source path in the name.
     digest = sha1(str(source.resolve()).encode("utf-8")).hexdigest()[:10]
-    target = Path("extracted") / f"{source.stem}-{digest}-processed.png"
+    target = directory / f"{source.stem}-{digest}-processed.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(target), image)
     return str(target)

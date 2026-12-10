@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalWeek } from "@/lib/week-data";
 
-const mocks = vi.hoisted(() => ({ values: new Map<string, unknown>(), weeks: vi.fn(), extract: vi.fn(), backup: vi.fn() }));
+const mocks = vi.hoisted(() => ({ values: new Map<string, unknown>(), weeks: vi.fn(), extract: vi.fn(), backup: vi.fn(), settings: vi.fn() }));
 vi.mock("@/lib/data-mode", () => ({ requireLocalDataMode: () => {} }));
 vi.mock("@/lib/local-sqlite-store", () => ({
   getLocalWorkflowValue: (key: string) => structuredClone(mocks.values.get(key) ?? null),
   setLocalWorkflowValue: (key: string, value: unknown) => mocks.values.set(key, structuredClone(value)),
+  getExtractionSettingsValue: mocks.settings,
   getLocalWeeks: mocks.weeks
 }));
 vi.mock("@/lib/roster-extraction-state", () => ({ getRosterCheckpoint: () => null }));
@@ -18,6 +19,7 @@ function weeks(): LocalWeek[] {
 }
 beforeEach(() => {
   mocks.values.clear(); vi.clearAllMocks();
+  mocks.settings.mockReturnValue(null);
   mocks.weeks.mockReturnValue(weeks()); mocks.backup.mockResolvedValue({ id: "fictional-backup" });
   mocks.extract.mockResolvedValue({ ok: true, createdEstimates: 3, createdAssignments: 1, qualityWarnings: [] });
 });
@@ -69,5 +71,15 @@ describe("durable roster batches", () => {
     expect(finished.items.map(i => i.status)).toEqual(["failed", "done"]);
     const retried = await startRosterBatch(true);
     expect(retried.items.map(i => i.status)).toEqual(["pending", "done"]);
+  });
+  it("uses the configuration captured when the queue started", async () => {
+    mocks.settings.mockReturnValue({ model: "pp-ocrv6-medium", device: "cpu" });
+    await startRosterBatch();
+    mocks.settings.mockReturnValue({ model: "pp-ocrv5-english", device: "auto" });
+    await stepRosterBatch();
+    expect(mocks.extract).toHaveBeenCalledWith(
+      { weekId: "fictional-week", documentId: "a" },
+      { model: "pp-ocrv6-medium", device: "cpu", preprocessing: "document-default" }
+    );
   });
 });

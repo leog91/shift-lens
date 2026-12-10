@@ -1,4 +1,5 @@
 import type { DailySheetExtraction, PayslipExtraction, RosterExtraction } from "../schemas";
+import type { OcrConfiguration } from "../ocr-config";
 
 export interface ExtractionInput {
   filePath: string;
@@ -7,6 +8,7 @@ export interface ExtractionInput {
   knownEmployees?: Array<{ id: string; displayName: string; aliases: string[] }>;
   expectedColumnNames?: string[];
   rosterContext?: unknown;
+  configuration?: OcrConfiguration;
 }
 
 export interface DocumentExtractor {

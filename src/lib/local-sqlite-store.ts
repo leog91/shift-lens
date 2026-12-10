@@ -503,6 +503,17 @@ export function getLocalSettingsValue() {
   }) ?? {};
 }
 
+export function getExtractionSettingsValue(): unknown {
+  return withDatabase(database => {
+    const row = database.prepare("SELECT value_json FROM profile_settings WHERE key = 'extraction'").get() as { value_json: string } | undefined;
+    return row ? JSON.parse(row.value_json) as unknown : null;
+  });
+}
+
+export function setExtractionSettingsValue(value: unknown) {
+  openDatabase().prepare("INSERT INTO profile_settings (key,value_json) VALUES ('extraction',?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json").run(JSON.stringify(value));
+}
+
 // Private workflow checkpoints live in SQLite so profile backups include them.
 // Callers must enforce local mode; these are never part of verified-data sync.
 export function getLocalWorkflowValue(key: string): unknown {

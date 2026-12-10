@@ -46,7 +46,7 @@ const LocalWeekSchema = z.object({
     uncertainFields: z.array(z.string()).optional(),
     extraction: z.object({
       imageWidth: z.number().positive().nullable().optional(), imageHeight: z.number().positive().nullable().optional(),
-      providerName: z.string(), extractedAt: z.string(), rawEmployeeName: z.string().nullable(), rawDate: z.string().nullable(), rawStartTime: z.string().nullable(), rawFinishTime: z.string().nullable(), rawBreak: z.string().nullable(),
+      providerName: z.string(), provenance: OcrProvenanceSchema.nullish(), extractedAt: z.string(), rawEmployeeName: z.string().nullable(), rawDate: z.string().nullable(), rawStartTime: z.string().nullable(), rawFinishTime: z.string().nullable(), rawBreak: z.string().nullable(),
       confidences: z.object({ employee: z.number().nullable(), start: z.number().nullable(), finish: z.number().nullable(), break: z.number().nullable() }),
       coordinates: z.object({ employee: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(), start: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(), finish: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(), break: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable() })
     }).nullable().optional(),
@@ -152,3 +152,4 @@ export function getShifts(): ShiftInput[] {
 export function getPayroll(): PayrollInput[] {
   return getWeekData().payroll;
 }
+import { OcrProvenanceSchema } from "@/extraction/ocr-config";

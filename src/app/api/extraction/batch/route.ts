@@ -7,8 +7,10 @@ import { writeWeekById } from "@/lib/local-week-store";
 import { getWeekData } from "@/lib/week-data";
 import { localProfilePath } from "@/lib/local-profile";
 import { requireLocalDataMode } from "@/lib/data-mode";
+import { getExtractionConfiguration } from "@/lib/extraction-settings";
+import { OcrConfigurationSchema } from "@/extraction/ocr-config";
 
-const BatchSchema = z.object({ weekId: z.string().min(1), documentId: z.string().min(1).optional() });
+const BatchSchema = z.object({ weekId: z.string().min(1), documentId: z.string().min(1).optional(), configuration: OcrConfigurationSchema.optional() });
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const ocrServiceUrl = process.env.OCR_SERVICE_URL ?? "http://127.0.0.1:8001";
 
@@ -43,21 +45,10 @@ function normaliseTime(value: string | null | undefined) {
 export async function POST(request: NextRequest) {
   try {
     requireLocalDataMode();
-    const { weekId, documentId } = BatchSchema.parse(await request.json());
+    const { weekId, documentId, configuration = getExtractionConfiguration() } = BatchSchema.parse(await request.json());
     const week = getWeekData(weekId);
     if (week.id !== weekId) throw new Error("Week was not found.");
     const knownEmployees = week.employees.length ? week.employees : getWeekData().employees;
-
-    let healthResponse: Response;
-    try {
-      healthResponse = await fetch(`${ocrServiceUrl}/health`);
-    } catch {
-      throw new Error(`Local OCR service is unavailable at ${ocrServiceUrl}. Start it with bun run dev:ocr.`);
-    }
-    const health = await healthResponse.json() as { ocrEngineAvailable?: boolean };
-    if (!health.ocrEngineAvailable) {
-      throw new Error("Local OCR service is running, but its PaddleOCR engine is not configured. Batch extraction cannot create rows until the engine is wired.");
-    }
 
     const extractor = new PaddleOcrExtractor(ocrServiceUrl);
     const dailyDocuments = week.documents.filter((document) => document.documentType === "daily_sheet" && (documentId == null || document.id === documentId));
@@ -79,6 +70,7 @@ export async function POST(request: NextRequest) {
           mimeType: mimeType(document.path),
           expectedDate: document.documentDate ?? undefined,
           knownEmployees,
+          configuration,
           expectedColumnNames: ["Name", "Start", "Finish", "Break"]
         });
         const proposals: typeof week.shifts = [];
@@ -115,7 +107,8 @@ export async function POST(request: NextRequest) {
             extraction: {
               imageWidth: extraction.imageWidth ?? null,
               imageHeight: extraction.imageHeight ?? null,
-              providerName: extraction.providerName,
+               providerName: extraction.providerName,
+               provenance: extraction.provenance,
               extractedAt: new Date().toISOString(),
               rawEmployeeName: row.rawEmployeeName,
               rawDate: row.date ?? extraction.date,
@@ -149,7 +142,7 @@ export async function POST(request: NextRequest) {
       const result = results.find((item) => item.filename === document.filename);
       if (result) result.createdRows = nextShifts.filter((shift) => !previousIds.has(shift.id)).length;
     }
-    writeWeekById(weekId, { ...latest, shifts: nextShifts });
+    if (nextShifts !== latest.shifts) writeWeekById(weekId, { ...latest, shifts: nextShifts });
     return NextResponse.json({ ok: true, processedDocuments: dailyDocuments.length, results, shifts: nextShifts });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Unable to run batch extraction." }, { status: 400 });

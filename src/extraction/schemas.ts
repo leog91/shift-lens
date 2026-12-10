@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { OcrProvenanceSchema } from "./ocr-config";
+
+const extractionMetadata = { provenance: OcrProvenanceSchema.nullish() };
 
 export const BoundingBoxSchema = z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() });
 
@@ -29,6 +32,7 @@ export const DailySheetRowSchema = z.object({
 });
 
 export const DailySheetExtractionSchema = z.object({
+  ...extractionMetadata,
   documentType: z.literal("daily_sheet"),
   date: z.string().nullable(),
   providerName: z.string(),
@@ -42,6 +46,7 @@ export const DailySheetExtractionSchema = z.object({
 });
 
 export const RosterExtractionSchema = z.object({
+  ...extractionMetadata,
   documentType: z.literal("roster"),
   providerName: z.string(),
   qualityWarnings: z.array(z.string()),
@@ -49,6 +54,7 @@ export const RosterExtractionSchema = z.object({
 });
 
 export const PayslipExtractionSchema = z.object({
+  ...extractionMetadata,
   documentType: z.literal("payslip"),
   providerName: z.string(),
   employeeName: z.string().nullable(),

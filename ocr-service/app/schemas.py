@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Literal
 
+from .ocr_config import OcrConfig, OcrProvenance
 
 class BoundingBox(BaseModel):
     x: float
@@ -48,9 +49,15 @@ class ExtractionRequest(BaseModel):
     knownEmployees: list[dict] = []
     expectedColumnNames: list[str] = []
     rosterContext: dict | None = None
+    configuration: OcrConfig = OcrConfig()
 
 
-class DailySheetResponse(BaseModel):
+class ExtractionMetadata(BaseModel):
+    provenance: OcrProvenance | None = None
+    timings: dict[str, float] | None = None
+
+
+class DailySheetResponse(ExtractionMetadata):
     documentType: Literal["daily_sheet"] = "daily_sheet"
     date: str | None = None
     providerName: str = "paddle-ocr"
@@ -63,14 +70,14 @@ class DailySheetResponse(BaseModel):
     unresolvedFields: list[str]
 
 
-class RosterResponse(BaseModel):
+class RosterResponse(ExtractionMetadata):
     documentType: Literal["roster"] = "roster"
     providerName: str = "paddle-ocr"
     qualityWarnings: list[str]
     rows: list[DailyRow]
 
 
-class PayslipResponse(BaseModel):
+class PayslipResponse(ExtractionMetadata):
     documentType: Literal["payslip"] = "payslip"
     providerName: str = "paddle-ocr"
     employeeName: str | None = None

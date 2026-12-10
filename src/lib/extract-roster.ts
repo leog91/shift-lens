@@ -8,10 +8,12 @@ import { rosterCloseTimes } from "./roster-rules";
 import { getWeekData } from "./week-data";
 import { protectRosterRefresh, rosterDayKey } from "./roster-refresh";
 import { saveRosterCheckpoint } from "./roster-extraction-state";
+import type { OcrConfiguration } from "@/extraction/ocr-config";
+import { getExtractionConfiguration } from "./extraction-settings";
 
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
-export async function extractRosterProposals(input: { weekId: string; documentId: string }) {
+export async function extractRosterProposals(input: { weekId: string; documentId: string }, configuration?: OcrConfiguration) {
   requireLocalDataMode();
   const week = getWeekData(input.weekId);
   if (week.id !== input.weekId) throw new Error("Week was not found.");
@@ -20,11 +22,10 @@ export async function extractRosterProposals(input: { weekId: string; documentId
   const filePath = localProfilePath(document.path);
   if (!existsSync(filePath)) throw new Error("Local roster image was not found.");
   const serviceUrl = process.env.OCR_SERVICE_URL ?? "http://127.0.0.1:8001";
-  const health = await fetch(`${serviceUrl}/health`, { signal: AbortSignal.timeout(120000) }).catch(() => null);
-  if (!health?.ok || !(await health.json() as { ocrEngineAvailable?: boolean }).ocrEngineAvailable) throw new Error("Local OCR service is unavailable. Start it with bun run dev:ocr.");
   const extraction = await new PaddleOcrExtractor(serviceUrl).extractRoster({
     filePath, mimeType: document.path.endsWith(".png") ? "image/png" : document.path.endsWith(".webp") ? "image/webp" : "image/jpeg",
     expectedDate: week.weekStarting, knownEmployees: week.employees,
+    configuration: configuration ?? getExtractionConfiguration(),
     rosterContext: { weekStarting: week.weekStarting, closeTimes: rosterCloseTimes() }
   });
   if (!extraction.rows.length) {

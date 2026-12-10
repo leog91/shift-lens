@@ -101,6 +101,8 @@ Open `http://127.0.0.1:3000/weeks`.
 
 See `docs/usage.md` for the practical operator workflow, including photo assignment, daily sheet review, roster context, duplicate handling, and when comparison totals are safe to use.
 
+In local mode, **Extraction** lets you choose a PaddleOCR model, test CPU/GPU availability and set defaults for future extractions. See the [provider guide](docs/ocr/providers.md) and [WSL2 GPU setup](docs/ocr/local-gpu-setup.md). The separate [benchmark CLI](docs/ocr/benchmarking.md) can use a fictional fixture or a read-only, source-reviewed profile snapshot. See the [baseline architecture](docs/ocr/architecture.md) and [local results](docs/ocr/benchmark-results.md).
+
 ## Business Profiles
 
 ShiftLens can keep each business in a separate local profile. A profile contains its SQLite database and `photo-inbox/` originals, so employee names and documents are never mixed between businesses.

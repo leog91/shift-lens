@@ -6,6 +6,8 @@ import { getLocalWeeks } from "./local-sqlite-store";
 import { getRosterCheckpoint } from "./roster-extraction-state";
 import { createProfileBackup } from "./profile-backups";
 import { extractRosterProposals } from "./extract-roster";
+import { legacyOcrConfiguration, OcrConfigurationSchema } from "@/extraction/ocr-config";
+import { getExtractionConfiguration } from "./extraction-settings";
 
 const ItemSchema = z.object({
   documentId: z.string(), weekId: z.string(), weekStarting: z.string(), filename: z.string(),
@@ -17,6 +19,7 @@ const ItemSchema = z.object({
 const JobSchema = z.object({
   id: z.string(), status: z.enum(["ready", "running", "paused", "complete"]),
   createdAt: z.string(), updatedAt: z.string(), backupId: z.string(),
+  configuration: OcrConfigurationSchema.default(legacyOcrConfiguration),
   items: z.array(ItemSchema)
 });
 export type RosterBatchJob = z.infer<typeof JobSchema>;
@@ -72,6 +75,7 @@ export async function startRosterBatch(retryFailed = false) {
     if (retryFailed) for (const item of current.items) if (item.status === "failed") { item.status = "pending"; item.error = null; }
     return save(current);
   }
+  const configuration = getExtractionConfiguration();
   const backup = await createProfileBackup();
   // A second browser might have started a batch while the backup was running.
   const concurrent = getRosterBatch();
@@ -92,7 +96,7 @@ export async function startRosterBatch(retryFailed = false) {
   }));
   return save({
     id: randomUUID(), status: items.some(item => item.status === "pending") ? "ready" : "complete",
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), backupId: backup.id, items
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), backupId: backup.id, configuration, items
   });
 }
 
@@ -116,7 +120,7 @@ export async function stepRosterBatch() {
   item.status = "running"; item.lease = lease; job.status = "running";
   save(job);
   try {
-    const result = await extractRosterProposals({ weekId: item.weekId, documentId: item.documentId });
+    const result = await extractRosterProposals({ weekId: item.weekId, documentId: item.documentId }, job.configuration);
     item.status = "done"; item.proposals = result.createdEstimates; item.assignments = result.createdAssignments;
     item.warnings = result.qualityWarnings; item.error = null;
   } catch (error) {

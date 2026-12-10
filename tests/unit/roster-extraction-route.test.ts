@@ -8,6 +8,10 @@ vi.mock("@/lib/local-week-store", () => ({ writeWeekById: mocks.writeWeek }));
 vi.mock("@/lib/data-mode", () => ({ requireLocalDataMode: () => {} }));
 vi.mock("@/lib/local-profile", () => ({ localProfilePath: () => "/fictional/roster.jpg" }));
 vi.mock("@/lib/roster-extraction-state", () => ({ saveRosterCheckpoint: vi.fn() }));
+vi.mock("@/lib/local-sqlite-store", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/local-sqlite-store")>(),
+  getExtractionSettingsValue: () => null
+}));
 vi.mock("node:fs", async importOriginal => ({ ...await importOriginal<typeof import("node:fs")>(), existsSync: () => true }));
 vi.mock("@/extraction/providers/paddle-ocr", () => ({
   PaddleOcrExtractor: class { extractRoster(input: unknown) { return mocks.extract(input); } }
