@@ -1,5 +1,7 @@
 # Local OCR benchmarking
 
+[OCR index](README.md) · [Model comparison](model-comparison.md) · [CPU/GPU baseline](benchmark-results.md)
+
 The CLI calls the same FastAPI pipeline functions in fresh Python processes. Next.js and the operational importer are not needed. Keep datasets, previews and raw results under the ignored `reports/ocr-benchmarks/` directory. Only the fictional source SVG and its expected-data manifest are public.
 
 ## Try the fictional fixture
@@ -38,6 +40,45 @@ The exporter opens SQLite in read-only and query-only mode, filters to its compa
 4. Optionally add an independently checked `transcript` in reading order to enable raw CER/WER. This is separate from row truth. Performance-only runs can include pending candidates; accuracy will be absent.
 
 Roster and payslip images can be listed for latency in manually authored manifests, but their structured metrics are not implemented. Give roster documents a `contextDate` for the week start; benchmark roster context does not include operational close-time settings. PDFs must first be rendered to images; the benchmark does not perform operational publication.
+
+## Optional GLM-OCR table trial
+
+This benchmark-only adapter runs `glm-ocr:q8_0` through local Ollama (tested with 0.40.21 on WSL2). Use the same images and daily-sheet dataset manifest as the Paddle benchmark. Run Ollama in a separate terminal and install the public weights:
+
+```bash
+OLLAMA_HOST=127.0.0.1:11439 OLLAMA_NO_CLOUD=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 ollama serve
+```
+
+```bash
+OLLAMA_HOST=127.0.0.1:11439 ollama pull glm-ocr:q8_0
+PYTHONPATH=ocr-service ocr-service/.venv/bin/python -m benchmark.ollama_table \
+  --dataset reports/ocr-benchmarks/sample/dataset.json --output glm-table-sample --prompt html
+```
+
+The adapter connects only to `127.0.0.1:11439`, refuses remote model entries and requires full GPU residency reported by Ollama. `--prompt native` uses the upstream `Table Recognition:` prompt; `--prompt html` adds explicit column, blank-cell and no-inference instructions. The trial records the exact prompt, weights digest, GPU residency, raw tables and normalized proposals. It skips ambiguous table positions and does not invent bounding boxes or confidence. Raw whole-page CER/WER does not apply to a table-only response. Each trial runs one cold call and one measured call per page; the first warm call may benefit from Ollama's prompt cache. Use a new output directory for another run.
+
+## Multi-model layout comparison
+
+The [model comparison](model-comparison.md) uses three fictional templates with 20 source-known start, finish, and break fields. One unreadable clock is intentionally unscored. Prepare the same inputs from the repository root:
+
+```bash
+mkdir -p reports/ocr-benchmarks/layout-public
+cp ocr-service/benchmark/sample/layout-dataset.json reports/ocr-benchmarks/layout-public/dataset.json
+node --input-type=module -e 'import sharp from "sharp"; for (const day of ["monday", "wednesday", "friday"]) await sharp(`public/demo/daily-sheet-${day}.svg`).png().toFile(`reports/ocr-benchmarks/layout-public/daily-sheet-${day}.png`)'
+```
+
+In the pinned GPU environment, run the chosen worker after downloading its public weights. `unshare -Urn` runs inference without external network access; it is available in the tested WSL2 environment. Use the same image bytes across providers.
+
+```bash
+export PYTHONPATH=ocr-service PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+unshare -Urn "$GPU_PY" -m benchmark.layout_trial \
+  --provider paddle-v6 --dataset reports/ocr-benchmarks/layout-public/dataset.json \
+  --output layout-trial-paddle-v6
+ocr-service/.venv/bin/python -m benchmark.layout_report
+```
+
+`--dataset` can be repeated to run the same loaded model on a second snapshot. The Torch providers require `--weights` pointing to a pinned local snapshot plus `source.json` with `repository` and `revision`. See [runtime and model pins](model-comparison.md#reproduce-the-model-runtimes). The reporter writes `layout-model-comparison.md` and `layout-model-comparison.svg` under the ignored benchmark directory. The SVG uses only fictional fixture data.
 
 ## Metrics
 

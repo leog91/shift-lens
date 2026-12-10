@@ -26,7 +26,7 @@ The configured batch prints its separate `ocr/<checkpoint-id>/` path. Its identi
 
 ## Other local candidates
 
-These are investigation targets, not selectable providers in this milestone. Upstream claims are not ShiftLens measurements.
+These are investigation targets, not selectable application providers. Upstream claims are not ShiftLens measurements.
 
 | Candidate | Verified upstream route | Appropriate next experiment |
 |---|---|---|
@@ -35,4 +35,4 @@ These are investigation targets, not selectable providers in this milestone. Ups
 | [PaddleOCR-VL 1.8](https://www.paddleocr.ai/main/en/version3.x/pipeline_usage/PaddleOCR-VL.html) | PaddleOCR **3.8.0** uses `PaddleOCR-VL-1.8-0.9B` and `PP-DocLayoutV4`; upstream documents versioned images, supported inference backends and separate CPU document postprocessing. The [1.8 model card](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8) identifies Apache-2.0 weights. | Try in a new 3.8 environment using the official local pipeline first. Compare native table structure and cell associations before adding a service or enabling GPU production use. |
 | [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL) | Apache-2.0 repository; the [Ollama tags](https://ollama.com/library/qwen3-vl/tags) include `qwen3-vl:4b-instruct-q4_K_M` and `qwen3-vl:8b-instruct-q4_K_M`. Upstream states Ollama 0.12.7 or newer. Record the exact digest in experiments. | Start with 4B and a bounded context, then test 8B if VRAM permits. Compare schema-driven extraction, marking unknowns `null` and validating all proposed values. |
 
-Weight storage is not VRAM usage. For Ollama measure actual residency/offload with `ollama ps`; mixed CPU/GPU runs must be reported separately. None of the generative candidates has been profiled for ShiftLens here. Consider a hybrid approach only if reviewed examples show that interpretation can fix the parser's table errors without introducing new field errors.
+Weight storage is not VRAM usage. For Ollama measure actual residency/offload with `ollama ps`; mixed CPU/GPU runs must be reported separately. GLM-OCR has a [benchmark-only table adapter](benchmarking.md#optional-glm-ocr-table-trial). Consider a hybrid approach only if reviewed examples show that interpretation can fix the parser's table errors without introducing new field errors.

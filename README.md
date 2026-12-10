@@ -12,6 +12,26 @@ A positive difference means potentially missing paid hours. A negative differenc
 
 ShiftLens is not a payroll, tax, employment-law, salary, premium, overtime, or entitlement calculator.
 
+## Find what you need
+
+| I want to… | Go to |
+|---|---|
+| Set up or start ShiftLens | [Setup](#setup) · [Run](#run) · [Business profiles](#business-profiles) |
+| Process sheets, rosters, or payslips | [Operator guide](docs/usage.md) · [Large PDF imports](#large-pdf-imports-local-only) |
+| Compare OCR models, speed, and GPU memory | [OCR benchmarks and charts](#ocr-benchmarks-and-charts) |
+| Run a local model on my NVIDIA GPU | [Provider guide](docs/ocr/providers.md) · [WSL2 GPU setup](docs/ocr/local-gpu-setup.md) |
+| Set up the online dashboard | [Hosted dashboard guide](docs/hosted-dashboard.md) |
+| Browse all documentation | [Documentation index](docs/README.md) |
+
+## OCR benchmarks and charts
+
+- **[Model comparison and chart](docs/ocr/model-comparison.md#fictional-sheet-comparison-chart)** — model choices, field accuracy, latency, numerical precision, and hardware use.
+- **[Recommended OCR approach](docs/ocr/model-comparison.md#recommended-approach)** — what to use now, what to test next, and what evidence would justify a switch.
+- **[CPU vs GPU baseline and chart](docs/ocr/benchmark-results.md#gpu-validation)** — the same PP‑OCRv6 weights on two devices.
+- **[Run or reproduce a benchmark](docs/ocr/benchmarking.md)** — sample data, local snapshots, commands, and how to interpret metrics.
+
+Real-document results live in the local, Git-ignored **`reports/ocr-benchmarks/`** folder. Start with `layout-model-comparison.md` for the model trials or `week-2026-W49-comparison.md` for the real-week CPU/GPU and GLM comparison. Open the Markdown preview to see the charts.
+
 ## Concepts
 
 - Actual means the confirmed handwritten daily work sheet. After human review, it is the source of truth for worked hours.
@@ -101,7 +121,7 @@ Open `http://127.0.0.1:3000/weeks`.
 
 See `docs/usage.md` for the practical operator workflow, including photo assignment, daily sheet review, roster context, duplicate handling, and when comparison totals are safe to use.
 
-In local mode, **Extraction** lets you choose a PaddleOCR model, test CPU/GPU availability and set defaults for future extractions. See the [provider guide](docs/ocr/providers.md) and [WSL2 GPU setup](docs/ocr/local-gpu-setup.md). The separate [benchmark CLI](docs/ocr/benchmarking.md) can use a fictional fixture or a read-only, source-reviewed profile snapshot. See the [baseline architecture](docs/ocr/architecture.md) and [local results](docs/ocr/benchmark-results.md).
+In local mode, **Extraction** lets you choose a PaddleOCR model, test CPU/GPU availability and set defaults for future extractions.
 
 ## Business Profiles
 

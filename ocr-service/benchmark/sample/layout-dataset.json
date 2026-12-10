@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "shiftlens-fictional-layout",
+  "version": "1",
+  "knownEmployees": [
+    { "id": "alex", "displayName": "Alex Example", "aliases": [] },
+    { "id": "casey", "displayName": "Casey Sample", "aliases": [] },
+    { "id": "jordan", "displayName": "Jordan Fiction", "aliases": [] },
+    { "id": "morgan", "displayName": "Morgan Demo", "aliases": [] },
+    { "id": "riley", "displayName": "Riley Demo", "aliases": [] }
+  ],
+  "documents": [
+    {
+      "id": "daily-sheet-monday", "image": "daily-sheet-monday.png", "documentType": "daily_sheet",
+      "contextDate": "2026-07-06", "sourceReview": "complete", "subset": "evaluation", "tags": ["synthetic", "printed"],
+      "transcript": "Harbour Bistro\nDaily staff sheet · Monday 6 July 2026\nName Start Finish Break\nAlex Example 9:00 17:00 30\nCasey Sample 12:00 20:00 30\nJordan Fiction ? 22:00 30\nFictional sample for the ShiftLens demo. Not a real workplace record.",
+      "expectedRows": [
+        { "name": "Alex Example", "employeeId": "alex", "start": "09:00", "finish": "17:00", "breakMinutes": 30 },
+        { "name": "Casey Sample", "employeeId": "casey", "start": "12:00", "finish": "20:00", "breakMinutes": 30 },
+        { "name": "Jordan Fiction", "employeeId": "jordan", "finish": "22:00", "breakMinutes": 30 }
+      ]
+    },
+    {
+      "id": "daily-sheet-wednesday", "image": "daily-sheet-wednesday.png", "documentType": "daily_sheet",
+      "contextDate": "2026-07-08", "sourceReview": "complete", "subset": "evaluation", "tags": ["synthetic", "printed"],
+      "transcript": "Harbour Bistro\nDaily staff sheet · Wednesday 8 July 2026\nName Start Finish Break\nAlex Example 10:00 18:00 30\nMorgan Demo 14:00 22:00 30\nFictional sample for the ShiftLens demo. Not a real workplace record.",
+      "expectedRows": [
+        { "name": "Alex Example", "employeeId": "alex", "start": "10:00", "finish": "18:00", "breakMinutes": 30 },
+        { "name": "Morgan Demo", "employeeId": "morgan", "start": "14:00", "finish": "22:00", "breakMinutes": 30 }
+      ]
+    },
+    {
+      "id": "daily-sheet-friday", "image": "daily-sheet-friday.png", "documentType": "daily_sheet",
+      "contextDate": "2026-07-10", "sourceReview": "complete", "subset": "evaluation", "tags": ["synthetic", "printed"],
+      "transcript": "Harbour Bistro\nDaily staff sheet · Friday 10 July 2026\nName Start Finish Break\nCasey Sample 11:00 19:00 30\nRiley Demo 16:00 23:30 30\nFictional sample for the ShiftLens demo. Not a real workplace record.",
+      "expectedRows": [
+        { "name": "Casey Sample", "employeeId": "casey", "start": "11:00", "finish": "19:00", "breakMinutes": 30 },
+        { "name": "Riley Demo", "employeeId": "riley", "start": "16:00", "finish": "23:30", "breakMinutes": 30 }
+      ]
+    }
+  ]
+}

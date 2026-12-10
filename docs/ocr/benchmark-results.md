@@ -33,6 +33,12 @@ Both devices had 0/3 warm failures and the same raw and structured accuracy metr
 
 During the GPU run, `nvidia-smi` sampled device-wide memory rising from 2,604 to 4,103 MiB, with up to 43% utilization. That includes other desktop/WSL allocations and is not an isolated per-process VRAM peak. Inference used cached public weights and did not include model downloads, database writes, or operator review.
 
+## GLM-OCR table trial
+
+The [local Ollama trial](benchmarking.md#optional-glm-ocr-table-trial) ran `glm-ocr:q8_0` on the fictional sheet. The native `Table Recognition:` prompt returned all three employee rows and all eight scorable clock and break fields. It preserved the unreadable mark for the remaining clock field. Ollama reported full GPU residency (1.64 GiB). The repeated warm call took 0.448 s; it used the same image as the first call, so prompt caching makes it unsuitable as an uncached throughput estimate.
+
+On photographed sheets the native prompt can return flattened text without explicit cell boundaries. The HTML prompt is a separate configuration; the benchmark preserves flat text but produces no proposals when it cannot identify columns. Source-review evidence is still required before selecting a default. Profile documents, table transcriptions, and their run reports stay local.
+
 ## Verdict
 
-Retain the existing default. GPU acceleration made this page substantially faster, without correcting its column associations. The CPU configurations and preprocessing variants have mixed accuracy results on this one synthetic printed page; they do not establish which model is most accurate or best for handwritten timesheets, most reliable for tables, or least costly to review. Source-reviewed evaluation pages are needed for workflow-level impact. There is no evidence here for replacing OpenAI Vision, and the repository does not yet execute the OpenAI adapter. GLM-OCR and PaddleOCR-VL should next be tested on held-out table and handwriting examples; evaluate Qwen after that.
+Retain the existing default. GPU acceleration made this page substantially faster, without correcting its column associations. A single synthetic printed page cannot establish which model is most accurate on handwritten timesheets, most reliable for tables, or least costly to review. Source-reviewed evaluation pages are needed for workflow-level impact. There is no evidence here for replacing OpenAI Vision, and the repository does not yet execute the OpenAI adapter. Compare GLM-OCR and PaddleOCR-VL on source-reviewed, held-out pages; evaluate Qwen after that.

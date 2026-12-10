@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="580" viewBox="0 0 820 580" role="img" aria-labelledby="title description">
+<title id="title">ShiftLens fictional layout benchmark</title>
+<desc id="description">Bar charts for median warm seconds per fictional sheet and exact known clock and break fields. Values are also in the Markdown table.</desc>
+<rect x="1" y="1" width="818" height="578" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+<g fill="#0f172a" font-family="system-ui,sans-serif" font-size="13">
+<text x="24" y="34" font-size="21" font-weight="700">OCR model comparison · fictional sheets</text>
+<text x="24" y="65" font-size="14" font-weight="600">Median warm seconds per sheet · logarithmic scale</text>
+<path d="M246.0 78V261" stroke="#cbd5e1"/><text x="246.0" y="281" text-anchor="middle" fill="#475569">0.1 s</text>
+<path d="M392.7 78V261" stroke="#cbd5e1"/><text x="392.7" y="281" text-anchor="middle" fill="#475569">1 s</text>
+<path d="M539.3 78V261" stroke="#cbd5e1"/><text x="539.3" y="281" text-anchor="middle" fill="#475569">10 s</text>
+<path d="M686.0 78V261" stroke="#cbd5e1"/><text x="686.0" y="281" text-anchor="middle" fill="#475569">100 s</text>
+<text x="24" y="96">PP-OCRv6 original</text>
+<rect x="246" y="81" width="15.0" height="19" rx="3" fill="#0369a1"/><text x="269.0" y="96">0.13 s</text>
+<text x="24" y="126">PP-StructureV3</text>
+<rect x="246" y="111" width="94.5" height="19" rx="3" fill="#0369a1"/><text x="348.5" y="126">0.44 s</text>
+<text x="24" y="156">Granite-Docling 258M</text>
+<rect x="246" y="141" width="337.5" height="19" rx="3" fill="#0369a1"/><text x="591.5" y="156">20.01 s</text>
+<text x="24" y="186">HunyuanOCR 1.5</text>
+<rect x="246" y="171" width="224.4" height="19" rx="3" fill="#0369a1"/><text x="478.4" y="186">3.39 s</text>
+<text x="24" y="216">DeepSeek-OCR-2</text>
+<rect x="246" y="201" width="257.2" height="19" rx="3" fill="#0369a1"/><text x="511.2" y="216">5.67 s</text>
+<text x="24" y="246">dots.ocr</text>
+<rect x="246" y="231" width="233.8" height="19" rx="3" fill="#0369a1"/><text x="487.8" y="246">3.93 s</text>
+<text x="24" y="330" font-size="14" font-weight="600">Exact source-known clock and break fields</text>
+<text x="24" y="361">PP-OCRv6 original</text>
+<rect x="246" y="346" width="410" height="19" rx="3" fill="#e2e8f0"/><rect x="246" y="346" width="184.5" height="19" rx="3" fill="#0e7490"/><text x="666" y="361">9/20</text>
+<text x="24" y="391">PP-StructureV3</text>
+<rect x="246" y="376" width="410" height="19" rx="3" fill="#e2e8f0"/><rect x="246" y="376" width="266.5" height="19" rx="3" fill="#0e7490"/><text x="666" y="391">13/20</text>
+<text x="24" y="421">Granite-Docling 258M</text>
+<rect x="246" y="406" width="410" height="19" rx="3" fill="#e2e8f0"/><rect x="246" y="406" width="287.0" height="19" rx="3" fill="#0e7490"/><text x="666" y="421">14/20</text>
+<text x="24" y="451">HunyuanOCR 1.5</text>
+<rect x="246" y="436" width="410" height="19" rx="3" fill="#e2e8f0"/><rect x="246" y="436" width="410.0" height="19" rx="3" fill="#0e7490"/><text x="666" y="451">20/20</text>
+<text x="24" y="481">DeepSeek-OCR-2</text>
+<rect x="246" y="466" width="410" height="19" rx="3" fill="#e2e8f0"/><rect x="246" y="466" width="410.0" height="19" rx="3" fill="#0e7490"/><text x="666" y="481">20/20</text>
+<text x="24" y="511">dots.ocr</text>
+<rect x="246" y="496" width="410" height="19" rx="3" fill="#e2e8f0"/><rect x="246" y="496" width="0.0" height="19" rx="3" fill="#0e7490"/><text x="666" y="511">0/20</text>
+<text x="24" y="552" fill="#475569">Printed fictional pages; these scores do not estimate handwriting accuracy.</text></g></svg>
