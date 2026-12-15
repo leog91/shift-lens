@@ -1,13 +1,16 @@
 import Link from "next/link";
+import Form from "next/form";
 import type { ReactNode } from "react";
 import { formatDuration } from "@/domain/reconciliation";
+import { hoursWeekLabel } from "@/lib/hours-explorer";
 import type { PublishedSnapshot } from "@/lib/sync/projection";
 import {
   dashboardPeriods, dashboardUrl, dashboardViews, publishedHoursHistory, publishedHoursRanking,
-  publishedPeriodLabel, publishedShiftsForPeriod, publishedSubtotal, publishedWeekComparison,
+  publishedPeriodLabel, publishedShiftsForPeriod, publishedSubtotal, publishedWeekComparison, publishedWorkedBreakdown,
   resolveDashboardSelection, type PublishedShift
 } from "@/lib/hosted/hours";
 import { HostedLogout } from "./HostedAuthClient";
+import { HostedHoursPeriodSelect } from "./HostedHoursPeriodSelect";
 
 type Selection = ReturnType<typeof resolveDashboardSelection>;
 const display = (minutes: number | null) => minutes == null ? "—" : formatDuration(minutes);
@@ -25,21 +28,21 @@ function EmployeeLink({ id, name }: { id: string; name: string }) {
 
 function Filters({ selection }: { selection: Selection }) {
   const weekly = selection.view === "weeks" || selection.view === "payroll";
-  return <form action="/dashboard" method="get" className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4" aria-label="Dashboard filters">
+  return <Form action="/dashboard" scroll={false} className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4" aria-label="Dashboard filters">
     <input type="hidden" name="view" value={selection.view} />
     {weekly ? <label className="grid min-w-48 max-w-full gap-1 text-sm font-semibold">Choose week
       <select className="min-w-0 max-w-full rounded border bg-white p-2" name="week" defaultValue={selection.week?.id ?? ""}>
         {selection.weeks.map(week => <option key={week.id} value={week.id}>Week starting {week.weekStarting}{!week.shifts.length && !week.payroll.length ? " · no verified hours" : ""}</option>)}
       </select>
     </label> : <>
-      <label className="grid gap-1 text-sm font-semibold">Period
+      {selection.view === "hours" ? <HostedHoursPeriodSelect period={selection.period} /> : <label className="grid gap-1 text-sm font-semibold">Period
         <select className="rounded border bg-white p-2" name="period" defaultValue={selection.period}>
           {dashboardPeriods.map(period => <option key={period.value} value={period.value}>{period.label}</option>)}
         </select>
-      </label>
+      </label>}
       {selection.view === "hours" && selection.period !== "total" ? <label className="grid min-w-48 max-w-full gap-1 text-sm font-semibold">Choose {selection.period}
-        <select className="min-w-0 max-w-full rounded border bg-white p-2" name="key" defaultValue={selection.key}>
-          {selection.periods.map(key => <option key={key} value={key}>{publishedPeriodLabel(key, selection.period)}</option>)}
+        <select className={`min-w-0 max-w-full rounded border bg-white p-2${selection.period === "week" ? " font-mono" : ""}`} name="key" defaultValue={selection.key}>
+          {selection.periods.map(key => <option key={key} value={key}>{selection.period === "week" ? hoursWeekLabel(key) : publishedPeriodLabel(key, selection.period)}</option>)}
         </select>
       </label> : null}
     </>}
@@ -51,12 +54,17 @@ function Filters({ selection }: { selection: Selection }) {
     </label>
     <button className="button-primary" type="submit">Apply filters</button>
     <Link className="p-2 text-sm" href={dashboardUrl({ view: selection.view })}>Reset</Link>
-  </form>;
+  </Form>;
 }
 
-function ShiftMetrics({ shifts }: { shifts: PublishedShift[] }) {
+function ShiftMetrics({ shifts, showBreakdown = false }: { shifts: PublishedShift[]; showBreakdown?: boolean }) {
+  const { total, sunday, other } = publishedWorkedBreakdown(shifts);
   return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Selected hours summary">
-    <Metric label="Confirmed worked" detail="Net hours after breaks; confirmed subtotal only">{display(publishedSubtotal(shifts))}</Metric>
+    <Metric label={showBreakdown ? "Total worked" : "Confirmed worked"} detail="Confirmed hours after breaks">{display(total)}</Metric>
+    {showBreakdown ? <>
+      <Metric label="Mon–Sat worked" detail="By recorded shift date">{display(other)}</Metric>
+      <Metric label="Sunday worked" detail="By recorded shift date">{display(sunday)}</Metric>
+    </> : null}
     <Metric label="Employees" detail="People with verified shift entries">{new Set(shifts.map(shift => shift.employeeId)).size}</Metric>
     <Metric label="Shift entries" detail="Split shifts are separate entries">{shifts.length}</Metric>
     <Metric label="Recorded days" detail="Distinct dates with verified hours">{new Set(shifts.map(shift => shift.date)).size}</Metric>
@@ -77,16 +85,17 @@ function DailyEntries({ shifts }: { shifts: PublishedShift[] }) {
   </section>;
 }
 
-function Ranking({ shifts, employeeId }: { shifts: PublishedShift[]; employeeId: string }) {
+function Ranking({ shifts, employeeId, showBreakdown = false }: { shifts: PublishedShift[]; employeeId: string; showBreakdown?: boolean }) {
   // Rank against everyone before filtering, just like the local Hours explorer.
   const people = publishedHoursRanking(shifts).filter(person => !employeeId || person.employeeId === employeeId);
   return <section className="overflow-hidden rounded-lg border bg-white">
     <div className="border-b p-4"><h2 className="font-semibold">Employee hours ranking</h2><p className="mt-1 text-sm text-stone-500">Most confirmed hours first. Equal totals share a rank. Days worked counts distinct dates, not shift entries.</p></div>
     {people.length ? <div className="overflow-x-auto"><table className="hours-table" aria-label="Hours by employee">
-      <thead><tr><th>Rank</th><th>Employee</th><th>Confirmed worked</th><th>Days worked</th><th>Shift entries</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Employee</th><th>{showBreakdown ? "Total worked" : "Confirmed worked"}</th>{showBreakdown ? <><th>Mon–Sat worked</th><th>Sunday worked</th></> : null}<th>Days worked</th><th>Shift entries</th></tr></thead>
       <tbody>{people.map(person => <tr key={person.employeeId}>
         <td data-label="Rank">#{person.rank}</td><td data-label="Employee"><EmployeeLink id={person.employeeId} name={person.employeeName} /></td>
-        <td data-label="Confirmed worked" className="font-semibold">{display(person.workedMinutes)}</td>
+        <td data-label={showBreakdown ? "Total worked" : "Confirmed worked"} className="font-semibold">{display(person.workedMinutes)}</td>
+        {showBreakdown ? <><td data-label="Mon–Sat worked">{display(person.otherWorkedMinutes)}</td><td data-label="Sunday worked">{display(person.sundayWorkedMinutes)}</td></> : null}
         <td data-label="Days worked">{person.daysWorked}</td><td data-label="Shift entries">{person.shifts}</td>
       </tr>)}</tbody>
     </table></div> : <p className="p-4 text-sm text-stone-500">No verified hours for this employee and period.</p>}
@@ -148,14 +157,27 @@ function HoursView({ selection }: { selection: Selection }) {
   const shifts = allShifts.filter(shift => !selection.employeeId || shift.employeeId === selection.employeeId);
   const index = selection.periods.indexOf(selection.key);
   const periodUrl = (key: string) => dashboardUrl({ view: "hours", period: selection.period, key, employee: selection.employeeId });
+  const dailyTotals = selection.period === "day" ? [] : publishedHoursHistory(shifts, "day");
   return <>
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{publishedPeriodLabel(selection.key, selection.period)}</h2>
       {selection.period !== "total" ? <nav className="flex gap-4 text-sm" aria-label="Private hours period navigation">
-        {selection.periods[index + 1] ? <Link href={periodUrl(selection.periods[index + 1])}>← Earlier period</Link> : null}
-        {selection.periods[index - 1] ? <Link href={periodUrl(selection.periods[index - 1])}>Later period →</Link> : null}
+        {selection.periods[index + 1] ? <Link href={periodUrl(selection.periods[index + 1])}>{selection.period === "week" ? "← Previous week" : "← Earlier period"}</Link> : null}
+        {selection.periods[index - 1] ? <Link href={periodUrl(selection.periods[index - 1])}>{selection.period === "week" ? "Next week →" : "Later period →"}</Link> : null}
       </nav> : null}
     </div>
-    <ShiftMetrics shifts={shifts} /><Ranking shifts={allShifts} employeeId={selection.employeeId} /><DailyEntries shifts={shifts} />
+    <ShiftMetrics shifts={shifts} showBreakdown />
+    <Ranking shifts={allShifts} employeeId={selection.employeeId} showBreakdown />
+    {dailyTotals.length ? <section className="overflow-hidden rounded-lg border bg-white" aria-label="Daily worked totals">
+      <div className="border-b p-4"><h2 className="font-semibold">Daily worked totals</h2></div>
+      <div className="max-h-96 overflow-auto"><table className="hours-table" aria-label="Worked hours by day">
+        <thead><tr><th>Day</th><th>Total worked</th></tr></thead>
+        <tbody>{dailyTotals.map(day => <tr key={day.key}>
+          <td data-label="Day"><Link href={dashboardUrl({ view: "hours", period: "day", key: day.key, employee: selection.employeeId })}>{day.label}</Link></td>
+          <td data-label="Total worked">{display(day.workedMinutes)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section> : null}
+    <DailyEntries shifts={shifts} />
     <section className="overflow-hidden rounded-lg border bg-white" aria-label="Recent verified weeks">
       <div className="border-b p-4"><h2 className="font-semibold">Recent verified weeks</h2><p className="mt-1 text-sm text-stone-500">Up to six recent weeks with verified worked hours for the selected employee or team. These are confirmed subtotals, not complete-week totals.</p></div>
       <div className="overflow-x-auto"><table className="hours-table" aria-label="Recent verified weeks">

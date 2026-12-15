@@ -1,4 +1,4 @@
-import { hoursPeriodKey, type HoursPeriodView } from "../hours-explorer";
+import { hoursPeriodKey, isSundayShiftDate, type HoursPeriodView } from "../hours-explorer";
 import type { PublishedSnapshot } from "../sync/projection";
 
 export type PublishedWeek = PublishedSnapshot["weeks"][number];
@@ -49,10 +49,11 @@ export function publishedShiftsForPeriod(weeks: PublishedWeek[], view: HoursPeri
 }
 
 export function publishedHoursRanking(shifts: PublishedShift[]) {
-  const people = new Map<string, { employeeId: string; employeeName: string; workedMinutes: number; shiftCount: number; dates: Set<string> }>();
+  const people = new Map<string, { employeeId: string; employeeName: string; workedMinutes: number; sundayWorkedMinutes: number; shiftCount: number; dates: Set<string> }>();
   for (const shift of shifts) {
-    const person = people.get(shift.employeeId) ?? { employeeId: shift.employeeId, employeeName: shift.employeeName, workedMinutes: 0, shiftCount: 0, dates: new Set<string>() };
+    const person = people.get(shift.employeeId) ?? { employeeId: shift.employeeId, employeeName: shift.employeeName, workedMinutes: 0, sundayWorkedMinutes: 0, shiftCount: 0, dates: new Set<string>() };
     person.workedMinutes += shift.workedMinutes;
+    if (isSundayShiftDate(shift.date)) person.sundayWorkedMinutes += shift.workedMinutes;
     person.shiftCount++;
     person.dates.add(shift.date);
     people.set(shift.employeeId, person);
@@ -63,6 +64,7 @@ export function publishedHoursRanking(shifts: PublishedShift[]) {
     if (index === 0 || person.workedMinutes !== sorted[index - 1].workedMinutes) rank = index + 1;
     const dates = [...person.dates].sort();
     return { employeeId: person.employeeId, employeeName: person.employeeName, workedMinutes: person.workedMinutes,
+      sundayWorkedMinutes: person.sundayWorkedMinutes, otherWorkedMinutes: person.workedMinutes - person.sundayWorkedMinutes,
       shifts: person.shiftCount, daysWorked: dates.length, firstDate: dates[0], lastDate: dates.at(-1)!, rank };
   });
 }
@@ -102,17 +104,31 @@ export function publishedSubtotal(shifts: PublishedShift[]) {
   return shifts.length ? shifts.reduce((total, shift) => total + shift.workedMinutes, 0) : null;
 }
 
-export function resolveDashboardSelection(weeks: PublishedWeek[], query: Record<string, string | string[] | undefined>) {
+export function publishedWorkedBreakdown(shifts: PublishedShift[]) {
+  const total = publishedSubtotal(shifts);
+  if (total == null) return { total, sunday: null, other: null };
+  const sunday = shifts.reduce((sum, shift) => sum + (isSundayShiftDate(shift.date) ? shift.workedMinutes : 0), 0);
+  return { total, sunday, other: total - sunday };
+}
+
+export function resolveDashboardSelection(
+  weeks: PublishedWeek[],
+  query: Record<string, string | string[] | undefined>,
+  today = new Date().toISOString().slice(0, 10)
+) {
   const value = (name: string) => typeof query[name] === "string" ? query[name] as string : "";
   const view = dashboardViews.find(option => option.value === value("view"))?.value ?? "hours";
-  const period = dashboardPeriods.find(option => option.value === value("period"))?.value ?? (view === "employees" || view === "hours" ? "month" : "week");
+  const period = dashboardPeriods.find(option => option.value === value("period"))?.value ?? (view === "employees" ? "month" : "week");
   const employees = publishedEmployees(weeks);
   const employeeId = employees.some(person => person.id === value("employee")) ? value("employee") : "";
   const sortedWeeks = [...weeks].sort((a, b) => b.weekStarting.localeCompare(a.weekStarting) || a.id.localeCompare(b.id));
   const preferredWeek = sortedWeeks.find(week => week.shifts.length || week.payroll.length) ?? sortedWeeks[0];
   const week = sortedWeeks.find(week => week.id === value("week")) ?? preferredWeek ?? null;
   const periods = publishedPeriods(weeks, period);
-  const latestShift = weeks.flatMap(week => week.shifts).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const shifts = weeks.flatMap(week => week.shifts).sort((a, b) => b.date.localeCompare(a.date));
+  const currentWeek = hoursPeriodKey(today, "week");
+  const latestCompletedShift = view === "hours" && period === "week" ? shifts.find(shift => shift.date < currentWeek) : undefined;
+  const latestShift = latestCompletedShift ?? shifts[0];
   const preferredKey = latestShift ? hoursPeriodKey(latestShift.date, period) : periods[0] ?? "";
   const key = periods.includes(value("key")) ? value("key") : preferredKey;
   return { view, period, key, employeeId, employees, weeks: sortedWeeks, week, periods };

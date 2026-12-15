@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formatDuration, workedMinutes, type ShiftInput } from "@/domain/reconciliation";
-import { employeeHoursRanking, employeeHoursSummary } from "@/lib/confirmed-hours";
+import { employeeHoursRanking, employeeHoursSummary, pendingHoursPreview } from "@/lib/confirmed-hours";
 import { weekDates } from "@/lib/week-coverage";
 import { HoursPaperCoverage } from "./HoursPaperCoverage";
 
@@ -40,7 +40,7 @@ function shareText(periodLabel: string, shifts: ConfirmedShift[], daily: boolean
   ].join("\n");
 }
 
-export function ConfirmedHoursClient({ weekId, weekStarting, shifts, missingDates }: { weekId: string; weekStarting: string; shifts: ShiftInput[]; missingDates: string[] }) {
+export function ConfirmedHoursClient({ weekId, weekStarting, shifts, missingDates, showPendingPreview }: { weekId: string; weekStarting: string; shifts: ShiftInput[]; missingDates: string[]; showPendingPreview: boolean }) {
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [employeeId, setEmployeeId] = useState("");
@@ -52,6 +52,10 @@ export function ConfirmedHoursClient({ weekId, weekStarting, shifts, missingDate
   const periodLabel = date ? formatDay(date) : `Week starting ${weekStarting}`;
   const periodMinutes = summary.reduce((total, person) => total + (person.minutes ?? 0), 0);
   const reviewRows = summary.reduce((total, person) => total + person.reviewRows, 0);
+  const pending = showPendingPreview ? pendingHoursPreview(selectedShifts.filter(shift => !date || shift.date === date)) : [];
+  const pendingRows = pending.reduce((total, person) => total + person.rows, 0);
+  const excludedRows = reviewRows - pendingRows;
+  const reviewUrl = `/weeks/${weekId}/actual${date ? `?date=${date}` : ""}`;
   const confirmedShifts: ConfirmedShift[] = selectedShifts.filter(shift => !date || shift.date === date).flatMap((shift) => {
     const { startTime, finishTime, breakMinutes } = shift;
     if ((shift.status !== "confirmed" && shift.status !== "manually_entered") || startTime == null || finishTime == null || breakMinutes == null) return [];
@@ -122,8 +126,31 @@ export function ConfirmedHoursClient({ weekId, weekStarting, shifts, missingDate
             </table>
           </div>
         )}
-        {reviewRows ? <p className="p-4 text-sm text-amber-800">Unconfirmed or incomplete rows are excluded from totals. <Link href={`/weeks/${weekId}/actual${date ? `?date=${date}` : ""}`}>Review recorded hours</Link>.</p> : null}
+        {reviewRows ? <p className="p-4 text-sm text-amber-800">Unconfirmed or incomplete rows are excluded from confirmed totals. <Link href={reviewUrl}>Review recorded hours</Link>.</p> : null}
       </section>
+      {pendingRows > 0 ? (
+        <section className="hours-person no-print" aria-labelledby="pending-hours-heading">
+          <div className="hours-person-header">
+            <h2 id="pending-hours-heading">Pending hours preview</h2>
+            <span>Pending total <strong>{formatDuration(pending.reduce((total, person) => total + person.minutes, 0))}</strong></span>
+          </div>
+          <p className="p-4 text-sm text-stone-600">
+            {pendingRows} complete extracted {pendingRows === 1 ? "shift awaits" : "shifts await"} confirmation.
+            {excludedRows > 0 ? ` ${excludedRows} other ${excludedRows === 1 ? "row is" : "rows are"} excluded from this preview.` : null}
+            {" "}<Link href={reviewUrl}>Review recorded hours</Link>.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="hours-table" aria-label="Pending hours by employee">
+              <thead><tr><th>Employee</th><th>Pending shifts</th><th>Pending hours</th></tr></thead>
+              <tbody>{pending.map(person => <tr key={person.employeeId}>
+                <td data-label="Employee">{person.employeeName}</td>
+                <td data-label="Pending shifts">{person.rows}</td>
+                <td data-label="Pending hours">{formatDuration(person.minutes)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
       <div className="hours-toolbar no-print">
         <p>{confirmedShifts.length} confirmed shift{confirmedShifts.length === 1 ? "" : "s"} across {people.size} {people.size === 1 ? "person" : "people"}.</p>
         <div className="flex flex-wrap gap-2">

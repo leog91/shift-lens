@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   dashboardUrl, publishedEmployees, publishedHoursHistory, publishedHoursRanking,
-  publishedPeriods, publishedShiftsForPeriod, publishedSubtotal, publishedWeekComparison,
+  publishedPeriods, publishedShiftsForPeriod, publishedSubtotal, publishedWeekComparison, publishedWorkedBreakdown,
   resolveDashboardSelection, type PublishedWeek
 } from "@/lib/hosted/hours";
 
@@ -31,6 +31,16 @@ describe("private dashboard verified-data views", () => {
     expect(publishedSubtotal(publishedShiftsForPeriod(weeks, "day", "2026-06-30"))).toBe(180);
     expect(publishedSubtotal(publishedShiftsForPeriod(weeks, "year", "2026"))).toBe(420);
   });
+  test("separates Sunday from Mon–Sat using the recorded shift date", () => {
+    const shifts = [
+      shift("sat", "alex", "2026-07-04", 120),
+      shift("sun", "alex", "2026-07-05", 60),
+      shift("sun-split", "alex", "2026-07-05", 30)
+    ];
+    expect(publishedWorkedBreakdown(shifts)).toEqual({ total: 210, sunday: 90, other: 120 });
+    expect(publishedHoursRanking(shifts)[0]).toMatchObject({ workedMinutes: 210, sundayWorkedMinutes: 90, otherWorkedMinutes: 120, daysWorked: 2 });
+    expect(publishedWorkedBreakdown([])).toEqual({ total: null, sunday: null, other: null });
+  });
   test("history groups verified rows deterministically and does not invent absent zero periods", () => {
     expect(publishedHoursHistory(weeks.flatMap(week => week.shifts), "month")).toEqual([
       { key: "2026-07", label: "July 2026", workedMinutes: 240, shifts: 2, daysWorked: 2 },
@@ -56,13 +66,17 @@ describe("private dashboard verified-data views", () => {
     expect(publishedPeriods(weeks, "week")).toEqual(["2026-07-13", "2026-07-06", "2026-06-29"]);
     const selection = resolveDashboardSelection(weeks, {});
     expect(selection.week?.id).toBe("july");
-    expect(selection).toMatchObject({ view: "hours", period: "month", key: "2026-07" });
+    expect(selection).toMatchObject({ view: "hours", period: "week", key: "2026-07-06" });
     expect(resolveDashboardSelection(weeks, { view: "weeks" })).toMatchObject({ view: "weeks", period: "week", key: "2026-07-06" });
     expect(resolveDashboardSelection(weeks, { week: "empty" }).week?.id).toBe("empty");
   });
+  test("the Hours view defaults to the latest completed week with verified shifts", () => {
+    expect(resolveDashboardSelection(weeks, {}, "2026-07-08")).toMatchObject({ period: "week", key: "2026-06-29" });
+    expect(resolveDashboardSelection(weeks, { period: "week", key: "2026-07-06" }, "2026-07-08").key).toBe("2026-07-06");
+  });
   test("invalid query values safely fall back to known options", () => {
     const selection = resolveDashboardSelection(weeks, { view: "documents", employee: "unknown", period: "invalid", key: "not-a-date", week: "not-a-week" });
-    expect(selection).toMatchObject({ view: "hours", period: "month", employeeId: "", key: "2026-07" });
+    expect(selection).toMatchObject({ view: "hours", period: "week", employeeId: "", key: "2026-07-06" });
     expect(resolveDashboardSelection(weeks, { view: ["hours", "payroll"] }).view).toBe("hours");
     expect(resolveDashboardSelection([], {})).toMatchObject({ week: null, employeeId: "", key: "" });
   });

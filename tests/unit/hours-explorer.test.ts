@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { ShiftInput } from "@/domain/reconciliation";
-import { employeeHoursRanking, employeeHoursSummary } from "@/lib/confirmed-hours";
-import { availableHoursPeriods, hoursPaperCoverage, hoursPeriodKey, shiftsForPeriod } from "@/lib/hours-explorer";
+import { employeeHoursRanking, employeeHoursSummary, pendingHoursPreview } from "@/lib/confirmed-hours";
+import { availableHoursPeriods, hoursPaperCoverage, hoursPeriodKey, hoursWeekLabel, shiftsForPeriod } from "@/lib/hours-explorer";
 
 const shift = (overrides: Partial<ShiftInput> = {}): ShiftInput => ({ id: "s", employeeId: "a", employeeName: "Fictional A", date: "2026-12-31", startTime: "09:00", finishTime: "17:00", breakMinutes: 30, status: "confirmed", ...overrides });
 
@@ -21,6 +21,20 @@ describe("employee hours summaries and rankings", () => {
     const shifts = [shift({ status: "uncertain" }), shift({ status: "extracted" }), shift({ finishTime: null }), shift({ breakMinutes: 999 }), shift({ employeeId: "dismissed", status: "dismissed" })];
     expect(employeeHoursRanking(shifts)).toEqual([{ employeeId: "a", employeeName: "Fictional A", minutes: null, weekMinutes: null, reviewRows: 4, daysWorked: 0, rank: null }]);
     expect(employeeHoursSummary(shifts, "2027-01-01")).toEqual([]);
+  });
+
+  test("previews only distinct, complete extracted hours without adding them to confirmed totals", () => {
+    const shifts = [
+      shift(),
+      shift({ id: "duplicate", status: "extracted" }),
+      shift({ id: "overnight", status: "extracted", startTime: "22:00", finishTime: "02:00", breakMinutes: 15 }),
+      shift({ id: "flagged", status: "extracted", startTime: "18:00", uncertainFields: ["breakMinutes"] }),
+      shift({ id: "missing", status: "extracted", startTime: "19:00", breakMinutes: null }),
+      shift({ id: "uncertain", status: "uncertain", startTime: "20:00" }),
+      shift({ id: "dismissed", status: "dismissed", startTime: "21:00" })
+    ];
+    expect(pendingHoursPreview(shifts)).toEqual([{ employeeId: "a", employeeName: "Fictional A", minutes: 225, rows: 1 }]);
+    expect(employeeHoursSummary(shifts)[0].minutes).toBe(450);
   });
 
   test("ranks most hours first, shares ties, and leaves review-only people unranked", () => {
@@ -44,6 +58,12 @@ describe("employee hours summaries and rankings", () => {
 
 describe("hours periods", () => {
   const shifts = [shift(), shift({ id: "new-year", date: "2027-01-01" })];
+
+  test("week labels use aligned dates even across months and years", () => {
+    expect(hoursWeekLabel("2026-12-07")).toBe("07 Dec – 13 Dec 2026");
+    expect(hoursWeekLabel("2026-11-30")).toBe("30 Nov – 06 Dec 2026");
+    expect(hoursWeekLabel("2026-12-28")).toBe("28 Dec 2026 – 03 Jan 2027");
+  });
 
   test("weeks use Monday even across years", () => {
     expect(hoursPeriodKey("2027-01-03", "week")).toBe("2026-12-28");

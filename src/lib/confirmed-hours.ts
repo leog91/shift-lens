@@ -1,8 +1,26 @@
-import { workedMinutes, type ShiftInput } from "@/domain/reconciliation";
+import { detectDuplicateShifts, invalidShiftReason, workedMinutes, type ShiftInput } from "@/domain/reconciliation";
 
 export function confirmedWorkedMinutes(shift: ShiftInput): number | null {
   if ((shift.status !== "confirmed" && shift.status !== "manually_entered") || shift.startTime == null || shift.finishTime == null || shift.breakMinutes == null) return null;
   return workedMinutes(shift.startTime, shift.finishTime, shift.breakMinutes);
+}
+
+export function pendingHoursPreview(shifts: ShiftInput[]) {
+  const activeShifts = shifts.filter(shift => shift.status !== "dismissed");
+  const duplicateIds = new Set(detectDuplicateShifts(activeShifts).flat().map(shift => shift.id));
+  const people = new Map<string, { employeeId: string; employeeName: string; minutes: number; rows: number }>();
+  for (const shift of activeShifts) {
+    const { employeeId, employeeName, startTime, finishTime, breakMinutes } = shift;
+    if (shift.status !== "extracted" || shift.uncertainFields?.length || duplicateIds.has(shift.id)) continue;
+    if (!startTime || !finishTime || breakMinutes == null || invalidShiftReason(shift)) continue;
+    const minutes = workedMinutes(startTime, finishTime, breakMinutes);
+    if (minutes == null) continue;
+    const person = people.get(employeeId) ?? { employeeId, employeeName, minutes: 0, rows: 0 };
+    person.minutes += minutes;
+    person.rows++;
+    people.set(employeeId, person);
+  }
+  return [...people.values()].sort((a, b) => a.employeeName.localeCompare(b.employeeName));
 }
 
 export function employeeHoursSummary(shifts: ShiftInput[], date?: string) {
