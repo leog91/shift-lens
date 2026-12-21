@@ -7,6 +7,7 @@ import { projectVerifiedData, publishedId, SyncEnvelopeSchema } from "@/lib/sync
 import { localSyncConfig } from "@/lib/sync/config";
 import { startVerifiedSyncWorker, syncTarget, syncVerifiedData, weekSyncStatuses } from "@/lib/sync/worker";
 import { closeLocalDatabase, getLocalWeeks, prepareLocalSync, writeLocalWeek, writeLocalWeeks } from "@/lib/local-sqlite-store";
+import { applyReviewConfirmation } from "@/lib/review-actions";
 
 const sourceId = "11111111-1111-4111-8111-111111111111";
 export function fictionalWeek(): LocalWeek {
@@ -61,6 +62,26 @@ describe("verified data privacy projection", () => {
     expect(projectVerifiedData([week]).weeks[0].shifts).toHaveLength(1);
     week.reviewItems[0].reviewType = "break_minutes";
     expect(projectVerifiedData([week]).weeks[0].shifts).toEqual([]);
+  });
+  test("confirming a name alias releases verified shifts and preserves unresolved time fields", () => {
+    const week = fictionalWeek();
+    const [confirmed] = week.shifts;
+    week.shifts.push({
+      ...confirmed, id: "uncertain", startTime: null, status: "uncertain",
+      uncertainFields: ["employeeName", "startTime"]
+    });
+    week.reviewItems = [{
+      id: "name", employeeName: confirmed.employeeName, filename: week.documents[0].filename,
+      reviewType: "employee_name", raw: "Fictional P", proposed: confirmed.employeeName, reason: "Check handwritten name."
+    }];
+
+    expect(projectVerifiedData([week]).weeks[0].shifts).toEqual([]);
+    const resolved = applyReviewConfirmation(week, "name", confirmed.employeeName);
+    expect(resolved.employees[0].aliases).toContain("Fictional P");
+    expect(resolved.shifts[0]).toEqual(confirmed);
+    expect(resolved.shifts[1]).toMatchObject({ status: "uncertain", startTime: null, uncertainFields: ["startTime"] });
+    expect(projectVerifiedData([resolved]).weeks[0].shifts).toHaveLength(1);
+    expect(JSON.stringify(projectVerifiedData([resolved]))).not.toContain('"Fictional P"');
   });
   test("strict envelope rejects forbidden fields, including nested files and company scopes", () => {
     const envelope = { sourceId, revision: 1, snapshot: projectVerifiedData([fictionalWeek()]) };

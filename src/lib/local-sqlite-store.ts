@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
+import { employeeLabelKey } from "@/domain/reconciliation/matching";
 import type { LocalWeek } from "./week-data";
 import { localProfilePath } from "./local-profile";
 import { projectVerifiedData, publishedWeekHashes } from "./sync/projection";
@@ -531,20 +532,21 @@ export function setLocalWorkflowValue(key: string, value: unknown) {
 
 export function resolveLocalRosterName(input: { rawName: string; employeeId?: string; displayName?: string }) {
   const database = openDatabase();
-  const normalise = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[^a-z]/g, "");
   const alias = input.rawName.trim();
-  if (!normalise(alias)) throw new Error("Employee label is empty.");
+  const aliasKey = employeeLabelKey(alias);
+  if (!aliasKey) throw new Error("Employee label is empty.");
   return database.transaction(() => {
     const people = database.prepare("SELECT id,display_name FROM local_employees").all() as Array<{ id: string; display_name: string }>;
     const aliases = database.prepare("SELECT employee_id,alias FROM local_employee_aliases").all() as Array<{ employee_id: string; alias: string }>;
     const owners = new Set([
-      ...people.filter(p => normalise(p.display_name) === normalise(alias)).map(p => p.id),
-      ...aliases.filter(a => normalise(a.alias) === normalise(alias)).map(a => a.employee_id)
+      ...people.filter(p => employeeLabelKey(p.display_name) === aliasKey).map(p => p.id),
+      ...aliases.filter(a => employeeLabelKey(a.alias) === aliasKey).map(a => a.employee_id)
     ]);
     if (owners.size && (owners.size !== 1 || !input.employeeId || !owners.has(input.employeeId))) throw new Error("That label already belongs to another employee. Existing mappings were not changed.");
     let person = people.find(p => p.id === input.employeeId);
     if (input.displayName) {
-      if (people.some(p => normalise(p.display_name) === normalise(input.displayName!))) throw new Error("An employee with that name already exists. Select them instead.");
+      const nameKey = employeeLabelKey(input.displayName);
+      if (people.some(p => employeeLabelKey(p.display_name) === nameKey)) throw new Error("An employee with that name already exists. Select them instead.");
       person = { id: `employee-${randomUUID()}`, display_name: input.displayName.trim() };
       database.prepare("INSERT INTO local_employees (id,company_id,display_name,active) VALUES (?,?,?,1)").run(person.id, companyId(database), person.display_name);
     }

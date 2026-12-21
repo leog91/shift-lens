@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { documentUrl } from "@/lib/document-url";
 
 interface ReviewItemView {
@@ -15,6 +16,7 @@ interface ReviewItemView {
 }
 
 export function ReviewQueueClient({ weekId, reviewItems, readOnly = false }: { weekId: string; reviewItems: ReviewItemView[]; readOnly?: boolean }) {
+  const router = useRouter();
   const [items, setItems] = useState(reviewItems);
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -26,7 +28,10 @@ export function ReviewQueueClient({ weekId, reviewItems, readOnly = false }: { w
       const response = await fetch("/api/review/confirm", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ weekId, reviewItemId: item.id, confirmedValue: values[item.id] ?? "" })
+        body: JSON.stringify({
+          weekId, reviewItemId: item.id,
+          confirmedValue: (item.reviewType === "employee_name" ? item.proposed : values[item.id]) ?? ""
+        })
       });
       const result = await response.json() as { ok: boolean; error?: string };
       if (!response.ok || !result.ok) {
@@ -34,6 +39,7 @@ export function ReviewQueueClient({ weekId, reviewItems, readOnly = false }: { w
         return;
       }
       setItems((current) => current.filter((reviewItem) => reviewItem.id !== item.id));
+      router.refresh();
     });
   }
 
@@ -44,6 +50,7 @@ export function ReviewQueueClient({ weekId, reviewItems, readOnly = false }: { w
       {readOnly ? <div className="demo-notice" role="note"><strong>Demo account</strong><span>Confirming review values is available only in a local profile.</span></div> : null}
       {items.map((item) => {
         const placeholder = item.reviewType === "paid_hours" ? "Decimal paid hours, e.g. 24.08" : item.reviewType === "break_minutes" ? "Confirmed break minutes, e.g. 0 or 15" : "Confirmed value";
+        const nameReview = item.reviewType === "employee_name";
         return (
           <article className="grid gap-4 rounded-lg border bg-white p-4 md:grid-cols-[360px_1fr]" key={item.id}>
             <div className="space-y-2">
@@ -58,10 +65,13 @@ export function ReviewQueueClient({ weekId, reviewItems, readOnly = false }: { w
               <p>Raw OCR: {item.raw ?? "null"}</p>
               <p>Proposed: {item.proposed ?? "null"}</p>
               <p className="text-amber-800">{item.reason}</p>
-               <input className="w-full max-w-md rounded border p-2" disabled={readOnly} onChange={(event) => setValues((current) => ({ ...current, [item.id]: event.target.value }))} placeholder={placeholder} value={values[item.id] ?? ""} />
+              {nameReview ? <p>Confirming saves the handwritten name as a local alias. It does not confirm shift times.</p>
+                : <input className="w-full max-w-md rounded border p-2" disabled={readOnly} onChange={(event) => setValues((current) => ({ ...current, [item.id]: event.target.value }))} placeholder={placeholder} value={values[item.id] ?? ""} />}
               {errors[item.id] ? <p className="text-sm text-red-700">{errors[item.id]}</p> : null}
               <div className="flex flex-wrap gap-2">
-                 <span title={readOnly ? "Demo account: editing is disabled." : undefined}><button className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-50" disabled={readOnly || isPending} onClick={() => confirm(item)} type="button">Save confirmed value</button></span>
+                <span title={readOnly ? "Demo account: editing is disabled." : undefined}><button className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-50" disabled={readOnly || isPending || (nameReview && (!item.proposed || !item.raw))} onClick={() => confirm(item)} type="button">
+                  {nameReview ? "Confirm same employee" : "Save confirmed value"}
+                </button></span>
               </div>
             </div>
           </article>

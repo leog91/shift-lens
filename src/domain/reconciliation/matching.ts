@@ -1,5 +1,9 @@
 import { fuzzy } from "fast-fuzzy";
 
+export function employeeLabelKey(value: string) {
+  return value.normalize("NFKD").toLowerCase().replace(/[^a-z]/g, "");
+}
+
 export interface EmployeeNameCandidate {
   employeeId: string;
   displayName: string;
