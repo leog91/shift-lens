@@ -57,7 +57,7 @@ export default async function WeeksPage({ searchParams }: { searchParams: Promis
                 <p className={week.missingDailySheetDates.length === 0 ? "week-coverage complete" : "week-coverage"}>{week.missingDailySheetDates.length === 0 ? "All daily sheets loaded" : `${week.missingDailySheetDates.length} daily sheet${week.missingDailySheetDates.length === 1 ? "" : "s"} still missing`}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className={week.status === "confirmed" ? "week-status ready" : "week-status"}>{week.status.replace("_", " ")}</span>
+                <span className={week.needsReview ? "week-status" : "week-status ready"}>{week.needsReview ? "Needs review" : "No pending review"}</span>
                 {local && <WeekSyncStatus id={publishedId("week", week.id)} />}
               </div>
             </div>

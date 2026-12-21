@@ -132,16 +132,19 @@ export function getWeekData(weekId?: string): LocalWeek {
 export function getWeeks() {
   return getAllWeekData()
     .filter((week) => week.weekStarting)
-    .map((week) => ({
-      id: week.id,
-      weekStarting: week.weekStarting,
-      status: week.status,
-      documents: week.documents.length,
-      missingDailySheetDates: missingDailySheetDates(week),
-      days: calendarDays(week),
-      reviewCounts: reviewCounts(week),
-      discrepancies: 0
-    }))
+    .map((week) => {
+      const counts = reviewCounts(week);
+      return {
+        id: week.id,
+        weekStarting: week.weekStarting,
+        documents: week.documents.length,
+        missingDailySheetDates: missingDailySheetDates(week),
+        days: calendarDays(week),
+        reviewCounts: counts,
+        needsReview: Object.values(counts).some(count => count > 0),
+        discrepancies: 0
+      };
+    })
     .sort((a, b) => b.weekStarting.localeCompare(a.weekStarting));
 }
 

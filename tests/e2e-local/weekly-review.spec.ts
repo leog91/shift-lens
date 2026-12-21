@@ -25,6 +25,7 @@ test("flag an unclear start, review the next shift, and confirm the answer from 
   await page.getByRole("link", { name: /All weeks/ }).click();
   await expect(week.getByRole("link", { name: "0 actual shifts awaiting review" })).toBeVisible();
   await expect(week.getByText("6 daily sheets still missing")).toBeVisible();
+  await expect(week.getByText(/^Needs review$/i)).toBeVisible();
   await week.getByRole("link", { name: "1 open question", exact: true }).click();
   await expect(page.getByText("What time did the opening shift start?")).toBeVisible();
   await expect(page.getByText("paper.png · row 3", { exact: true })).toBeVisible();
@@ -43,6 +44,9 @@ test("flag an unclear start, review the next shift, and confirm the answer from 
   await expect(missing.getByRole("link", { name: "Fictional one", exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("link", { name: "Open questions (0)" })).toBeVisible();
+  await page.getByRole("link", { name: /All weeks/ }).click();
+  await expect(week.getByText("No pending review", { exact: true })).toBeVisible();
+  await week.getByRole("link", { name: "Open week" }).click();
   await page.getByRole("link", { name: "Confirmed hours", exact: true }).click();
   await expect(page.getByText("Confirmed total 9h 20m", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Actual shifts", exact: true }).click();

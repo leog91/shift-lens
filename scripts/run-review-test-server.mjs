@@ -20,7 +20,7 @@ const unclearShift = {
   extraction: { ...extraction, rawStartTime: '?', rawFinishTime: '16:20' }
 };
 weeks.push({
-  ...weeks[0], id: 'clarification', weekStarting: clarificationDate, documents: [paper], shifts: [
+  ...weeks[0], id: 'clarification', weekStarting: clarificationDate, status: 'needs_review', documents: [paper], shifts: [
     unclearShift,
     { ...unclearShift, id: 'ocr-next', employeeId: 'two', employeeName: 'Fictional two', startTime: '10:00', finishTime: '12:00', sourceRowId: '4', uncertainFields: [], extraction: null }
   ]
