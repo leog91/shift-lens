@@ -1,12 +1,18 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { Database } from "bun:sqlite";
+import { genericWorkflow, restaurantWorkflow } from "../src/lib/business-workflow";
 
-const target = process.argv[2];
-if (!target) throw new Error("Usage: bun run profile:init <profile-directory> [business-name]");
+const args = process.argv.slice(2);
+const restaurantPreset = args.at(-1) === "--preset=restaurant";
+if (restaurantPreset) args.pop();
+const [target, name] = args;
+if (!target || args.length > 2 || args.some(arg => arg.startsWith("--"))) {
+  throw new Error("Usage: bun run profile:init <profile-directory> [business-name] [--preset=restaurant]");
+}
 
 const profileDirectory = resolve(process.cwd(), target);
-const businessName = process.argv[3] ?? basename(profileDirectory);
+const businessName = name ?? basename(profileDirectory);
 const dataDirectory = resolve(profileDirectory, "data");
 const databasePath = resolve(dataDirectory, "shiftlens.sqlite");
 
@@ -25,10 +31,10 @@ database.exec(`
   CREATE TABLE local_documents (id TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, document_type TEXT NOT NULL, document_date TEXT, filename TEXT NOT NULL, path TEXT NOT NULL, quality_warnings_json TEXT NOT NULL DEFAULT '[]');
   CREATE TABLE local_photo_assignments (path TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, week_starting TEXT NOT NULL, document_type TEXT NOT NULL, document_date TEXT, note TEXT);
   CREATE TABLE local_shifts (id TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, employee_id TEXT NOT NULL, employee_name TEXT NOT NULL, date TEXT NOT NULL, start_time TEXT, finish_time TEXT, break_minutes INTEGER, status TEXT NOT NULL, source_document TEXT);
-  CREATE TABLE local_payroll_entries (week_id TEXT NOT NULL, employee_id TEXT NOT NULL, employee_name TEXT NOT NULL, ordinary_paid_minutes INTEGER NOT NULL, sunday_paid_minutes INTEGER NOT NULL, other_paid_minutes INTEGER NOT NULL, displayed_total_paid_minutes INTEGER, PRIMARY KEY (week_id, employee_id));
   CREATE TABLE local_review_items (id TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, employee_name TEXT NOT NULL, filename TEXT NOT NULL, document_path TEXT, review_type TEXT, raw TEXT, proposed TEXT, reason TEXT NOT NULL);
 `);
 database.query("INSERT INTO companies (id, business_name, schema_version) VALUES (?, ?, 1)").run(`company-${slug}`, businessName);
+database.query("INSERT INTO profile_settings (key, value_json) VALUES ('business_workflow', ?)").run(JSON.stringify(restaurantPreset ? restaurantWorkflow : genericWorkflow));
 database.close();
 
 console.log(`Created local SQLite profile for ${businessName} at ${profileDirectory}`);

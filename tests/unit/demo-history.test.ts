@@ -40,11 +40,12 @@ describe("expanded fictional demo", () => {
       expect(week.reviewItems).toHaveLength(1);
       for (const paid of week.payroll) {
         expect(paid.verified).toBe(true);
+        if (paid.ordinaryPaidMinutes === null) throw new Error("Demo payroll should retain its breakdown.");
         expect(paid.ordinaryPaidMinutes).toBeGreaterThanOrEqual(0);
         expect(paid.displayedTotalPaidMinutes).toBe(paid.ordinaryPaidMinutes + paid.sundayPaidMinutes + paid.otherPaidMinutes);
       }
     }
-    expect(generated.some(week => week.payroll.some(row => row.sundayPaidMinutes > 0))).toBe(true);
+    expect(generated.some(week => week.payroll.some(row => (row.sundayPaidMinutes ?? 0) > 0))).toBe(true);
     expect(generated.some(week => comparePlannedAndActual(week).some(row => row.differenceMinutes !== null && row.differenceMinutes !== 0))).toBe(true);
     expect(generated.every(week => week.payroll.length < week.employees.length)).toBe(true);
   });

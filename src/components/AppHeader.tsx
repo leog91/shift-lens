@@ -18,6 +18,7 @@ export function AppHeader({ mode, signedIn }: { mode: DataMode; signedIn: boolea
         {privateArea ? <nav className="app-nav" aria-label="Main navigation"><Link href="/dashboard">Verified hours</Link><Link href="/dashboard?view=hours">Hours</Link><Link href="/dashboard?view=employees">Employees</Link><Link href="/dashboard?view=payroll">Paid hours</Link><Link href="/weeks">View demo</Link></nav> : <nav className="app-nav" aria-label="Main navigation">
           <Link href="/weeks">Weeks</Link><Link href="/hours">Hours</Link><Link href="/analytics">Analytics</Link><Link href="/rosters">Rosters</Link><Link href="/insights">Shift insights</Link>
           <Link href="/photos">Photos</Link><Link href="/employees">Employees</Link><Link href="/backups">Backups</Link><Link href="/settings/extraction">Extraction</Link>
+          {mode === "local" ? <Link href="/settings/business">Business settings</Link> : null}
           {mode === "hosted" ? <Link href={signedIn ? "/dashboard" : "/login"}>{signedIn ? "My verified hours" : "Sign in"}</Link> : null}
         </nav>}
       </div>

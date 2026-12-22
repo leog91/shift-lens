@@ -386,11 +386,11 @@ def parse_roster_rows(detections: list[TextDetection], known_employees: list[dic
                     return f"{hour:02d}:{minute:02d}"
 
                 start = clock(start_raw, is_start=True)
-                finish = close_times.get(day_names[day_index], "") if close else clock(finish_raw)
-                if not start or not finish:
+                finish = close_times.get(day_names[day_index]) if close else clock(finish_raw)
+                if not start or (not close and not finish):
                     continue
                 finish_explicit = bool(re.match(r"^0\d[:.]", finish_raw)) or (not close and int(re.split(r"[:.]", finish_raw)[0]) >= 13)
-                if not close and not finish_explicit and finish <= start:
+                if not close and not finish_explicit and finish and finish <= start:
                     finish_hour, finish_minute = map(int, finish.split(":"))
                     # A bare morning finish such as "2 - 9" is an afternoon/evening
                     # shift, not an overnight shift from 14:00 to 09:00. A finish
@@ -399,13 +399,11 @@ def parse_roster_rows(detections: list[TextDetection], known_employees: list[dic
                     # impossible hour such as 25:00 and silently drop the shift.
                     finish_hour = finish_hour - 12 if finish_hour >= 13 else (finish_hour + 12) % 24
                     finish = f"{finish_hour:02d}:{finish_minute:02d}"
-                if not finish:
-                    continue
                 # A 7.30–8 cell could mean 08:00 or 20:00. Do not publish
                 # an implausibly short morning shift as though AM/PM were known.
                 start_minutes = int(start[:2]) * 60 + int(start[3:])
-                finish_minutes = int(finish[:2]) * 60 + int(finish[3:])
-                ambiguous_finish = not close and not finish_explicit and start_minutes < 12 * 60 and 0 < finish_minutes - start_minutes <= 120
+                finish_minutes = int(finish[:2]) * 60 + int(finish[3:]) if finish else None
+                ambiguous_finish = not close and not finish_explicit and finish_minutes is not None and start_minutes < 12 * 60 and 0 < finish_minutes - start_minutes <= 120
                 alternatives = [finish, f"{int(finish[:2]) + 12:02d}:{finish[3:]}"] if ambiguous_finish else []
                 reasons = ["Roster OCR proposal requires review before it is treated as an estimate. Break is not printed and remains unknown until review."]
                 if ambiguous_finish:
@@ -421,9 +419,11 @@ def parse_roster_rows(detections: list[TextDetection], known_employees: list[dic
                     reasons.append("Marked SB: standby/on-call roster assignment.")
                 if "tr" in normalised_raw:
                     reasons.append("Marked TR: training roster assignment.")
-                if close:
+                if close and not finish:
+                    reasons.append("No closing time is configured for this weekday. Transcribe the finish manually; no duration inferred.")
+                elif close:
                     reasons.append(f"CLOSE was interpreted using the configured {finish} close time.")
-                if finish < start:
+                if finish and finish < start:
                     reasons.append("This shift was read as finishing after midnight.")
                 if fuzzy:
                     reasons.append("Employee name was matched approximately from OCR text.")

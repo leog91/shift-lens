@@ -7,7 +7,8 @@ import { applyPhotoDocumentAssignment } from "@/lib/photo-actions";
 import { applyShiftDismissal, applyShiftRestore } from "@/lib/shift-review-actions";
 
 const shift = (overrides: Partial<ShiftInput>): ShiftInput => ({ id: "s", employeeId: "e", employeeName: "Employee", date: "2026-07-06", startTime: "09:00", finishTime: "17:00", breakMinutes: 0, status: "confirmed", ...overrides });
-const payroll = (overrides: Partial<PayrollInput>): PayrollInput => ({ employeeId: "e", employeeName: "Employee", ordinaryPaidMinutes: 480, sundayPaidMinutes: 0, otherPaidMinutes: 0, displayedTotalPaidMinutes: 480, ...overrides });
+type Breakdown = Extract<PayrollInput, { ordinaryPaidMinutes: number }>;
+const payroll = (overrides: Partial<Breakdown>): Breakdown => ({ employeeId: "e", employeeName: "Employee", ordinaryPaidMinutes: 480, sundayPaidMinutes: 0, otherPaidMinutes: 0, displayedTotalPaidMinutes: 480, ...overrides });
 
 describe("reconciliation domain", () => {
   test("normal shift with no break", () => expect(workedMinutes("09:00", "17:00", 0)).toBe(480));
@@ -42,6 +43,14 @@ describe("reconciliation domain", () => {
   test("actual greater than paid", () => expect(compareActualAndPaid([shift({})], [payroll({ displayedTotalPaidMinutes: 420, ordinaryPaidMinutes: 420 })])[0].status).toBe("possible_missing_hours"));
   test("paid greater than actual", () => expect(compareActualAndPaid([shift({})], [payroll({ displayedTotalPaidMinutes: 540, ordinaryPaidMinutes: 540 })])[0].status).toBe("possible_extra_paid_hours"));
   test("total match with Sunday-category mismatch", () => expect(compareActualAndPaid([shift({ date: "2026-07-12" })], [payroll({ ordinaryPaidMinutes: 480, sundayPaidMinutes: 0 })])[0].status).toBe("needs_review"));
+  test("total-only payroll compares a Sunday shift without assuming a paid category", () => {
+    const paid = { ...payroll({}), ordinaryPaidMinutes: null, sundayPaidMinutes: null, otherPaidMinutes: null, displayedTotalPaidMinutes: 480 };
+    const actual = shift({ date: "2026-07-12" });
+    expect(compareActualAndPaid([actual], [paid])[0]).toMatchObject({
+      actualSundayMinutes: 480, paidSundayMinutes: null, paidWeekdayMinutes: null, differenceMinutes: 0, status: "matches"
+    });
+    expect(compareActualAndPaid([actual], [{ ...paid, displayedTotalPaidMinutes: 0 }])[0].status).toBe("possible_missing_hours");
+  });
   test("employee without payroll", () => expect(compareActualAndPaid([shift({})], [])[0].status).toBe("payroll_unavailable"));
   test("employee alias matching", () => expect(matchEmployeeName("Anna", [{ employeeId: "e", displayName: "Ana Byrne", aliases: ["Anna"] }]).reviewRequired).toBe(false));
   test("ambiguous time parsing", () => expect(possibleTimeInterpretations("3", "start").map((x) => x.value)).toEqual(["03:00", "15:00"]));

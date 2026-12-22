@@ -133,7 +133,8 @@ function WeekView({ selection }: { selection: Selection }) {
         <tbody>{rows.map(row => <tr key={row.employeeId}>
           <td data-label="Employee"><EmployeeLink id={row.employeeId} name={row.employeeName} />
             {!row.payroll ? <p className="mt-1 text-xs text-amber-800">Paid hours unavailable or not yet verified</p> : null}
-            {row.payroll && row.payroll.totalPaidMinutes !== row.payroll.ordinaryPaidMinutes + row.payroll.sundayPaidMinutes + row.payroll.otherPaidMinutes ? <p className="mt-1 text-xs text-amber-800">Paid categories differ from the recorded total</p> : null}
+            {row.payroll?.ordinaryPaidMinutes != null && row.payroll.sundayPaidMinutes != null && row.payroll.otherPaidMinutes != null &&
+              row.payroll.totalPaidMinutes !== row.payroll.ordinaryPaidMinutes + row.payroll.sundayPaidMinutes + row.payroll.otherPaidMinutes ? <p className="mt-1 text-xs text-amber-800">Paid categories differ from the recorded total</p> : null}
           </td>
           {selection.view === "payroll" ? <><td data-label="Ordinary paid">{display(row.payroll?.ordinaryPaidMinutes ?? null)}</td><td data-label="Sunday paid">{display(row.payroll?.sundayPaidMinutes ?? null)}</td><td data-label="Other paid">{display(row.payroll?.otherPaidMinutes ?? null)}</td></> : <><td data-label="Days worked">{row.daysWorked ?? "—"}</td><td data-label="Shift entries">{row.shifts ?? "—"}</td></>}
           <td data-label="Confirmed worked">{display(row.workedMinutes)}</td><td data-label="Verified paid">{display(row.paidMinutes)}</td>

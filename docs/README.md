@@ -5,6 +5,7 @@
 ## Use ShiftLens
 
 - [Operator guide](usage.md): assign photos, verify handwritten sheets, review rosters and payslips, and compare hours.
+- [Business profiles and settings](usage.md#business-profiles-and-settings) · [Entering paid hours](usage.md#entering-and-reviewing-paid-hours)
 - [Install and run](../README.md#setup): demo and local development, business profiles, and large PDF imports.
 - [Hosted dashboard](hosted-dashboard.md): configure access and verified-data sync.
 

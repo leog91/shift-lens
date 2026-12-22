@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { LocalWeek } from "../../src/lib/week-data";
 
-const mocks = vi.hoisted(() => ({ getWeek: vi.fn(), writeWeek: vi.fn(), extract: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getWeek: vi.fn(), writeWeek: vi.fn(), extract: vi.fn(), getBusinessWorkflowValue: vi.fn() }));
 vi.mock("@/lib/week-data", () => ({ getWeekData: mocks.getWeek }));
 vi.mock("@/lib/local-week-store", () => ({ writeWeekById: mocks.writeWeek }));
 vi.mock("@/lib/data-mode", () => ({ requireLocalDataMode: () => {} }));
@@ -10,7 +10,8 @@ vi.mock("@/lib/local-profile", () => ({ localProfilePath: () => "/fictional/rost
 vi.mock("@/lib/roster-extraction-state", () => ({ saveRosterCheckpoint: vi.fn() }));
 vi.mock("@/lib/local-sqlite-store", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/local-sqlite-store")>(),
-  getExtractionSettingsValue: () => null
+  getExtractionSettingsValue: () => null,
+  getBusinessWorkflowValue: mocks.getBusinessWorkflowValue
 }));
 vi.mock("node:fs", async importOriginal => ({ ...await importOriginal<typeof import("node:fs")>(), existsSync: () => true }));
 vi.mock("@/extraction/providers/paddle-ocr", () => ({
@@ -32,6 +33,7 @@ const extracted = { rowIndex: 0, date: proposal.date, matchedEmployeeId: "exampl
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.getBusinessWorkflowValue.mockReturnValue(null);
   mocks.getWeek.mockReturnValue(week());
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ocrEngineAvailable: true })));
 });
@@ -41,14 +43,21 @@ describe("safe weekly roster extraction", () => {
     mocks.extract.mockResolvedValue({ rows: [], qualityWarnings: [] });
     expect((await extract(request({ weekId: "week", documentId: "roster" }))).status).toBe(200);
     expect(mocks.writeWeek).not.toHaveBeenCalled();
+    expect(mocks.extract).toHaveBeenCalledWith(expect.objectContaining({
+      rosterContext: { weekStarting: "2026-04-06", closeTimes: expect.objectContaining({ monday: "22:00", friday: "23:00" }) }
+    }));
   });
   it("preserves raw cells and unknown breaks without confirming anything", async () => {
+    mocks.getBusinessWorkflowValue.mockReturnValue({ paidHoursFormat: "total-only", rosterCloseTimes: { monday: "19:30" } });
     mocks.extract.mockResolvedValue({ rows: [extracted], qualityWarnings: [] });
     await extract(request({ weekId: "week", documentId: "roster" }));
     const saved: LocalWeek = mocks.writeWeek.mock.calls[0][1];
     expect(saved.rosterEstimates?.[0]).toMatchObject({ breakMinutes: null, status: "extracted" });
     expect(saved.rosterEstimates?.[0].reviewReason).toContain("Raw roster cell: 9 - 4");
     expect(saved.shifts).toEqual([]);
+    expect(mocks.extract).toHaveBeenCalledWith(expect.objectContaining({
+      rosterContext: { weekStarting: "2026-04-06", closeTimes: { monday: "19:30" } }
+    }));
   });
   it("preserves a review performed during OCR and does not add another version", async () => {
     const current = { ...week(), rosterEstimates: [{ ...proposal, status: "confirmed" as const, startTime: "10:00", breakMinutes: 30 }] };

@@ -71,7 +71,7 @@ export function applyReviewConfirmation(week: LocalWeek, reviewItemId: string, c
     if (minutes == null) throw new Error("Paid hours must be a clear decimal hour value or HH:mm value.");
     return {
       ...week,
-      payroll: week.payroll.map((entry) => entry.employeeName === item.employeeName ? {
+      payroll: week.payroll.map((entry) => entry.employeeName === item.employeeName && entry.ordinaryPaidMinutes !== null ? {
         ...entry,
         ordinaryPaidMinutes: minutes,
         verified: false,

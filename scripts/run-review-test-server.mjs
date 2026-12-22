@@ -38,6 +38,11 @@ weeks.push({
     sourceDocument: roster.filename, status: 'extracted', rawFinishTime: segment.finishTime, reviewReason: null
   }))
 });
+weeks.push({
+  ...weeks[0], id: 'business-payroll', weekStarting: '2026-08-03', documents: [],
+  shifts: [{ id: 'sunday-worked', employeeId: 'one', employeeName: 'Fictional one', date: '2026-08-09', startTime: '09:00', finishTime: '17:00', breakMinutes: 0, status: 'manually_entered' }],
+  payroll: [{ employeeId: 'two', employeeName: 'Fictional two', ordinaryPaidMinutes: 60, sundayPaidMinutes: 0, otherPaidMinutes: 0, displayedTotalPaidMinutes: 60, verified: true }]
+});
 writeFileSync(join(profile, 'data/local-week.json'), JSON.stringify(weeks[0]));
 writeFileSync(join(profile, 'data/local-extra-weeks.json'), JSON.stringify(weeks.slice(1)));
 const ocr = createServer(async (req, res) => {

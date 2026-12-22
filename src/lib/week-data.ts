@@ -6,6 +6,7 @@ import { getDemoWeeks } from "@/demo/database";
 import { getLocalWeeks } from "./local-sqlite-store";
 import { calendarDays } from "./week-calendar";
 import { reviewCounts, WeeklyReviewHistorySchema } from "./weekly-review";
+import { paidHoursSchema } from "./paid-hours-schema";
 
 const LocalDocumentSchema = z.object({
   id: z.string(),
@@ -81,12 +82,8 @@ const LocalWeekSchema = z.object({
   payroll: z.array(z.object({
     employeeId: z.string(),
     employeeName: z.string(),
-    ordinaryPaidMinutes: z.number().int(),
-    sundayPaidMinutes: z.number().int(),
-    otherPaidMinutes: z.number().int(),
-    displayedTotalPaidMinutes: z.number().int().nullable(),
     verified: z.boolean().optional()
-  })).default([]),
+  }).and(paidHoursSchema(z.number().int()))).default([]),
   reviewItems: z.array(z.object({
     id: z.string(),
     employeeName: z.string(),

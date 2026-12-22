@@ -1,5 +1,11 @@
 import { isLocalDataMode } from "./data-mode";
-import { getLocalSettingsValue } from "./local-sqlite-store";
+import { getBusinessWorkflowValue, getLocalSettingsValue } from "./local-sqlite-store";
+import { BusinessWorkflowSchema, restaurantWorkflow } from "./business-workflow";
+
+export function getBusinessWorkflow() {
+  const parsed = BusinessWorkflowSchema.safeParse(getBusinessWorkflowValue());
+  return parsed.success ? parsed.data : restaurantWorkflow;
+}
 
 interface LocalSettings {
   priorityEmployeeId?: string;

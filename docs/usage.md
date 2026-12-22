@@ -12,28 +12,32 @@ Once configured, keep the local app running and connected. Confirmed shifts and 
 
 The private dashboard has **Weeks**, **Hours**, **Employees**, and **Paid hours** views. Choose a week or day/month/year/all-time period and employee, then click **Apply filters**. You can inspect employee rankings, distinct days worked, daily entries, hours history/charts, and verified paid-minute categories. Use **Refresh data** to load the latest sync. Missing paid hours remain unavailable, not zero; weekly paid values are not spread across calendar months. Original documents, clock times, breaks, and review details remain in the local app.
 
-## Switching Businesses
+## Business Profiles and Settings
 
 Use one local profile directory for each business. Create it once:
 
 ```bash
-bun run profile:init profiles/restaurant-a "Restaurant A"
+bun run profile:init profiles/example-team "Example Team"
 ```
 
 Then start the app with that profile selected:
 
 ```bash
-SHIFT_LENS_PROFILE_DIR=profiles/restaurant-a bun run
+SHIFT_LENS_DATA_MODE=local SHIFT_LENS_PROFILE_DIR=profiles/example-team bun run dev:web
 ```
 
 Each profile has independent `data/` and `photo-inbox/` folders. Stop the app before switching `SHIFT_LENS_PROFILE_DIR`; browser pages do not switch profiles while the server is running.
+
+In **Business settings**, choose the default paid-hours format for new entries and, if your roster uses `CLOSE`, enter the closing time for each relevant weekday. Leave a day blank if the time varies or is unknown. The default for a new profile is **Total only**, with no closing times. To start with the original Ordinary/Sunday/Other format and closing times, add `--preset=restaurant` to `profile:init`. Profiles created before these settings were introduced retain the original defaults.
+
+Settings apply to new payroll entries and future roster extraction proposals. They do not convert saved payroll entries, alter confirmed plans, or affect actual hours.
 
 To isolate an existing business, stop the app and move its two storage folders into one profile directory:
 
 ```bash
 mkdir -p profiles/current-restaurant
 mv data photo-inbox profiles/current-restaurant/
-SHIFT_LENS_PROFILE_DIR=profiles/current-restaurant bun run
+SHIFT_LENS_PROFILE_DIR=profiles/current-restaurant bun run dev
 ```
 
 ## Golden Rules
@@ -48,7 +52,7 @@ SHIFT_LENS_PROFILE_DIR=profiles/current-restaurant bun run
 
 ## Normal Workflow
 
-1. Start the real local profile with `SHIFT_LENS_PROFILE_DIR=profiles/restaurant-a bun run` and open `http://127.0.0.1:3000/weeks`.
+1. Start your local profile and open `http://127.0.0.1:3000/weeks`. Use `bun run dev` with your profile path to start OCR as well.
 2. Open `/photos` to inspect all local images before assigning them to weeks.
 3. For each photo, read the visible paper title, not the WhatsApp filename.
 4. Assign the photo to the week containing that paper date.
@@ -56,8 +60,8 @@ SHIFT_LENS_PROFILE_DIR=profiles/current-restaurant bun run
 6. Open `Actual shifts` and use `Analyze or refresh OCR rows` when local OCR is running.
 7. Compare each paper with the rows the app understands and correct extracted rows inline when OCR cannot read a value.
 8. Confirm only rows where employee, start, finish, and break are clear.
-9. Open the review queue and resolve ambiguous payroll or break values.
-10. Use `Comparison` only after the actual daily rows and payroll values are reviewed.
+9. Open **Paid hours**, enter the values from the same Monday–Sunday week, and check them against the source. Resolve ambiguous values in the review queue where applicable.
+10. Use **Comparison** after reviewing the actual daily rows and paid values. You can complete this workflow without a roster.
 
 ## Browsing Weeks and Sheets
 
@@ -160,7 +164,7 @@ Roster rows must not overwrite actual handwritten values. If a roster suggests s
 
 Use `Extract roster proposals` on the Roster page when local OCR is running. It creates review-required estimated shifts only; it never adds actual hours or changes the payroll comparison. Check each proposed employee, date, start, finish, and break before confirming it.
 
-- `CLOSE` uses the configured restaurant closing time and is shown with that interpretation for review.
+- `CLOSE` uses the weekday closing time in **Business settings** and is shown as a proposal. If that day has no configured time, the finish stays unknown and the roster image lists the incomplete cell for manual transcription.
 - Roster extraction preserves raw employee labels and complete cell readings. Missing weekday labels may be reconstructed only from a consistent grid with at least four recognised weekday anchors; inferred columns are flagged.
 - Abbreviated AM/PM readings remain proposals. Morning `7.30–4` is proposed as `07:30–16:00`, while an ambiguous `7.30–8` finish remains unresolved rather than silently becoming a half-hour shift.
 - OCR breaks remain unknown, not assumed zero. A proposal can show a gross duration before breaks, but cannot enter reviewed planned comparisons until you enter a break or explicitly confirm zero. Start and finish can also be corrected before confirmation; the raw reading and review audit are retained.
@@ -184,13 +188,15 @@ Open **Shift insights** (`/insights`) and choose confirmed actual or reviewed pl
 
 The **Missing sheets — WhatsApp text** section generates editable requests for absent daily actual-hours papers in loaded weeks, through yesterday. Filter the request to one week if needed. Unknown/unloaded weeks are not guessed; roster images do not substitute for daily papers. An uploaded paper counts as present even if its hours are not yet confirmed. Review closed days and undated papers before sending. Long requests are split into shorter messages. Copy individual drafts or download a text file; the app never sends a WhatsApp message automatically and includes no employee names, hours or payroll values.
 
-## Payslip Review
+## Entering and Reviewing Paid Hours
 
-Payslips provide paid minutes for comparison.
+Open a week's **Paid hours** page. Use the payslip or payroll report for that same Monday–Sunday week. If payroll reports multiple weeks together, use a weekly breakdown from the source; ShiftLens does not allocate a longer pay period across weeks.
 
-Payslip values with a decimal point are decimal hours. For example, Basic `24.08` is rounded to the nearest whole minute as `24h 05m`; it is not `24:08`. A value with a colon, such as `24:08`, is interpreted as hours and minutes.
+- **Total only:** Enter the reported total in whole minutes, for example `450` for 7 hours 30 minutes. Enter `0` only when the source reports zero. The comparison leaves the paid categories unavailable and compares totals even on weeks with Sunday work.
+- **Ordinary, Sunday and Other:** Enter each category and, if printed, the displayed total. The displayed total takes precedence; otherwise, ShiftLens adds the categories. Matching totals with different Sunday minutes still require review.
+- Check the verification box and save after confirming the values against the source. With hosted sync set up, only verified paid values are published.
 
-The dashboard shows actual and paid categories side by side: Monday-Saturday, Sunday, total, difference, and status. Actual values include confirmed paper rows only.
+Check the source notation before converting. If `24.08` is decimal hours, it rounds to `1445` minutes; `24:08` in hours and minutes is `1448` minutes. The existing payslip OCR parser uses Sage-style labels and layout assumptions; use manual entry for other formats or unclear readings.
 
 ## Duplicates
 

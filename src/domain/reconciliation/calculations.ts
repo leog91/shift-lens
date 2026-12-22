@@ -56,6 +56,7 @@ export function sumActualByEmployee(shifts: ShiftInput[]) {
 }
 
 export function totalPaidMinutes(entry: PayrollInput): number {
+  if (entry.ordinaryPaidMinutes === null) return entry.displayedTotalPaidMinutes;
   return entry.displayedTotalPaidMinutes ?? entry.ordinaryPaidMinutes + entry.sundayPaidMinutes + entry.otherPaidMinutes;
 }
 
@@ -70,7 +71,7 @@ export function reconciliationStatus(args: {
   const paidTotal = totalPaidMinutes(args.payroll);
   if (args.actualTotal > paidTotal) return "possible_missing_hours";
   if (paidTotal > args.actualTotal) return "possible_extra_paid_hours";
-  if (args.actualSunday !== args.payroll.sundayPaidMinutes) return "needs_review";
+  if (args.payroll.sundayPaidMinutes != null && args.actualSunday !== args.payroll.sundayPaidMinutes) return "needs_review";
   return "matches";
 }
 
@@ -88,8 +89,8 @@ export function compareActualAndPaid(shifts: ShiftInput[], payrollEntries: Payro
       actualTotalMinutes: actualTotals.total,
       actualWeekdayMinutes: actualTotals.total - actualTotals.sunday,
       actualSundayMinutes: actualTotals.sunday,
-      paidWeekdayMinutes: pay?.ordinaryPaidMinutes ?? 0,
-      paidSundayMinutes: pay?.sundayPaidMinutes ?? 0,
+      paidWeekdayMinutes: pay?.ordinaryPaidMinutes ?? null,
+      paidSundayMinutes: pay?.sundayPaidMinutes ?? null,
       paidTotalMinutes: paid,
       differenceMinutes: actualTotals.total - paid,
       status: reconciliationStatus({ actualTotal: actualTotals.total, actualSunday: actualTotals.sunday, payroll: pay, unresolvedActualCount: actualTotals.unresolved })

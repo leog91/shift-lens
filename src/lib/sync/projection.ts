@@ -15,9 +15,10 @@ export const PublishedWeekSchema = z.strictObject({
   })).max(10_000),
   payroll: z.array(z.strictObject({
     employeeId: id, employeeName: z.string().min(1).max(200),
-    ordinaryPaidMinutes: minutes, sundayPaidMinutes: minutes,
-    otherPaidMinutes: minutes, totalPaidMinutes: minutes.max(300_000)
-  })).max(10_000)
+    ordinaryPaidMinutes: minutes.nullable(), sundayPaidMinutes: minutes.nullable(),
+    otherPaidMinutes: minutes.nullable(), totalPaidMinutes: minutes.max(300_000)
+  }).refine(entry => [entry.sundayPaidMinutes, entry.otherPaidMinutes].every(value =>
+    (value === null) === (entry.ordinaryPaidMinutes === null)), "Paid-hour categories must all be present or all unavailable.")).max(10_000)
 });
 export const PublishedSnapshotSchema = z.strictObject({
   version: z.literal(1), weeks: z.array(PublishedWeekSchema).max(1000)

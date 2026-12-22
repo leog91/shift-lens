@@ -75,6 +75,17 @@ def test_incomplete_cells_remain_visible_without_inventing_times(raw):
     assert row.reviewRequired
 
 
+def test_close_without_business_time_stays_unresolved():
+    rows = parse_roster_rows(roster("4 - close"), [], "2026-04-06", {})
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.rawRosterCell == "4 - close"
+    assert row.finish.rawValue == "CLOSE"
+    assert row.finish.normalisedValue is None
+    assert row.reviewRequired
+    assert any("No closing time is configured" in reason for reason in row.reviewReasons)
+
+
 def test_unregistered_printed_employee_is_not_silently_lost_or_guessed():
     detections = roster("9 - 4")
     detections[-2].text = "New Person"

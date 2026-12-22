@@ -1,6 +1,6 @@
 # ShiftLens
 
-ShiftLens is a local-first restaurant tool for comparing actual worked hours with paid hours. It starts in a fictional, non-editable demo workspace by default.
+ShiftLens is a local-first tool for small teams that compare actual worked hours with paid hours. It starts in a fictional, non-editable demo workspace by default.
 
 It answers one question:
 
@@ -36,7 +36,7 @@ Real-document results live in the local, Git-ignored **`reports/ocr-benchmarks/`
 
 - Actual means the confirmed handwritten daily work sheet. After human review, it is the source of truth for worked hours.
 - Roster means planned shifts. It is optional context only and never overwrites actual handwritten values.
-- Payroll means hours displayed on payslips: ordinary (Monday-Saturday), Sunday, other, and total paid minutes. Decimal payslip hours are rounded to the nearest whole minute.
+- Payroll means hours reported on a payslip or payroll report. Enter a total, or record the Ordinary (Monday–Saturday), Sunday, and Other breakdown when the report provides it. Manual entry uses whole minutes.
 - Review means a field was unreadable, ambiguous, low-confidence, or manually corrected.
 
 ## Architecture
@@ -67,7 +67,7 @@ bun install
 Create a local profile to hold your data. The demo workspace needs no setup:
 
 ```bash
-bun run profile:init profiles/restaurant-a "Restaurant A"
+bun run profile:init profiles/example-team "Example Team"
 ```
 
 Set up OCR service:
@@ -92,7 +92,7 @@ bun run demo
 Run the real local workflow with OCR. This mode is explicit so a demo or deployed instance never reads a local profile by accident:
 
 ```bash
-SHIFT_LENS_PROFILE_DIR=profiles/restaurant-a bun run
+SHIFT_LENS_PROFILE_DIR=profiles/example-team bun run dev
 ```
 
 Run the OCR service:
@@ -109,10 +109,10 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Run both with a simple concurrent script:
+To run just the web app, use manual entry or connect it to an already-running OCR service:
 
 ```bash
-bun run dev
+SHIFT_LENS_DATA_MODE=local SHIFT_LENS_PROFILE_DIR=profiles/example-team bun run dev:web
 ```
 
 Open `http://127.0.0.1:3000/weeks`.
@@ -130,14 +130,16 @@ ShiftLens can keep each business in a separate local profile. A profile contains
 Create profiles outside the repository, or under the ignored `profiles/` directory:
 
 ```bash
-bun run profile:init profiles/restaurant-a "Restaurant A"
-bun run profile:init profiles/restaurant-b "Restaurant B"
+bun run profile:init profiles/example-team "Example Team"
+bun run profile:init profiles/restaurant-a "Restaurant A" --preset=restaurant
 ```
 
-Start ShiftLens for one profile at a time. `SHIFT_LENS_DATA_MODE=local` is required to load, scan, or change that profile:
+New profiles default to total-only paid hours and no roster closing times. Use the restaurant preset for the Ordinary/Sunday/Other breakdown and the original closing times. Existing profiles keep the restaurant defaults unless configured. **Business settings** changes the format for new paid-hours entries and weekday `CLOSE` times for future roster extractions. Existing entries keep their recorded format, and rosters are optional.
+
+Start ShiftLens for one profile at a time. `bun run dev` selects local mode and starts the web app and OCR companion:
 
 ```bash
-SHIFT_LENS_PROFILE_DIR=profiles/restaurant-a bun run
+SHIFT_LENS_PROFILE_DIR=profiles/example-team bun run dev
 ```
 
 Use the same environment variable for any command that touches profile storage. The default, when no variable is supplied, remains the repository's local `data/` and `photo-inbox/` folders for backwards compatibility.
@@ -147,7 +149,7 @@ To move the current business into its own profile, stop the app first, then move
 ```bash
 mkdir -p profiles/current-restaurant
 mv data photo-inbox profiles/current-restaurant/
-SHIFT_LENS_PROFILE_DIR=profiles/current-restaurant bun run
+SHIFT_LENS_PROFILE_DIR=profiles/current-restaurant bun run dev
 ```
 
 Do not copy or share a profile directory through Git. It contains personal employee and payroll data.
@@ -155,7 +157,7 @@ Do not copy or share a profile directory through Git. It contains personal emplo
 ## Data Modes
 
 - `demo` is selected with `bun run demo`. It loads only tracked fictional records from `src/demo/` into a read-only in-memory SQLite database. Bundled fictional documents are viewable, but uploads, edits, local photos, and OCR are disabled.
-- `local` is selected with `bun run`. It loads the ignored profile SQLite database and photo inbox for private processing, with local OCR.
+- `local` is selected with `bun run dev` or `SHIFT_LENS_DATA_MODE=local` when starting the web app. It loads the ignored profile SQLite database and photo inbox for private processing, with optional local OCR.
 - `hosted` serves the public fictional demo and a private, read-only dashboard. Verified data syncs automatically from the local app; original documents never sync. See [dashboard setup](docs/hosted-dashboard.md).
 
 The deployed demo is safe to share because its read path has only fictional records, no persisted user edits, and no image-processing service. Real employee and document processing remains in local mode. In hosted mode, private reads require server-side authentication and never feed demo pages; editing remains local.

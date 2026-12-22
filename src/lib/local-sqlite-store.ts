@@ -14,8 +14,29 @@ type DocumentRow = { id: string; document_type: LocalWeek["documents"][number]["
 type ShiftRow = { id: string; employee_id: string; employee_name: string; date: string; start_time: string | null; finish_time: string | null; break_minutes: number | null; status: LocalWeek["shifts"][number]["status"]; source_document: string | null; source_document_id: string | null; source_row_id: string | null; uncertain_fields_json: string; extraction_json: string | null; corrections_json: string; dismissal_json: string | null; review_history_json: string; weekly_review_json: string };
 type RosterEstimateRow = { id: string; employee_id: string; employee_name: string; date: string; start_time: string; finish_time: string; break_minutes: number | null; source_document: string | null; status: "extracted" | "confirmed" | "manually_entered"; raw_finish_time: string | null; review_reason: string | null; weekly_review_json: string };
 type RosterAssignmentRow = { id: string; employee_id: string; employee_name: string; date: string; type: "standby" | "office" | "stock"; raw_value: string; source_document: string };
-type PayrollRow = { employee_id: string; employee_name: string; ordinary_paid_minutes: number; sunday_paid_minutes: number; other_paid_minutes: number; displayed_total_paid_minutes: number | null; verified: number };
+type PayrollRow = { employee_id: string; employee_name: string; verified: number } & (
+  { ordinary_paid_minutes: number; sunday_paid_minutes: number; other_paid_minutes: number; displayed_total_paid_minutes: number | null } |
+  { ordinary_paid_minutes: null; sunday_paid_minutes: null; other_paid_minutes: null; displayed_total_paid_minutes: number }
+);
 type ReviewRow = LocalWeek["reviewItems"][number];
+
+const createPayrollTable = `
+  CREATE TABLE IF NOT EXISTS local_payroll_entries (
+    week_id TEXT NOT NULL,
+    employee_id TEXT NOT NULL,
+    employee_name TEXT NOT NULL,
+    ordinary_paid_minutes INTEGER,
+    sunday_paid_minutes INTEGER,
+    other_paid_minutes INTEGER,
+    displayed_total_paid_minutes INTEGER,
+    verified INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (week_id, employee_id),
+    CHECK (
+      (ordinary_paid_minutes IS NOT NULL AND sunday_paid_minutes IS NOT NULL AND other_paid_minutes IS NOT NULL)
+      OR (ordinary_paid_minutes IS NULL AND sunday_paid_minutes IS NULL AND other_paid_minutes IS NULL AND displayed_total_paid_minutes IS NOT NULL)
+    )
+  );
+`;
 
 export function localDatabasePath() {
   return localProfilePath("data", "shiftlens.sqlite");
@@ -135,16 +156,7 @@ function createDatabase(path: string) {
       raw_value TEXT NOT NULL,
       source_document TEXT NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS local_payroll_entries (
-      week_id TEXT NOT NULL,
-      employee_id TEXT NOT NULL,
-      employee_name TEXT NOT NULL,
-      ordinary_paid_minutes INTEGER NOT NULL,
-      sunday_paid_minutes INTEGER NOT NULL,
-      other_paid_minutes INTEGER NOT NULL,
-      displayed_total_paid_minutes INTEGER,
-      PRIMARY KEY (week_id, employee_id)
-    );
+    ${createPayrollTable}
     CREATE TABLE IF NOT EXISTS local_review_items (
       id TEXT PRIMARY KEY NOT NULL,
       week_id TEXT NOT NULL,
@@ -185,8 +197,21 @@ function createDatabase(path: string) {
         .run(JSON.stringify(publishedWeekHashes(synced.payload_json)));
     }).immediate();
   }
-  const payrollColumns = database.prepare("PRAGMA table_info(local_payroll_entries)").all() as Array<{ name: string }>;
-  if (!payrollColumns.some(column => column.name === "verified")) database.exec("ALTER TABLE local_payroll_entries ADD COLUMN verified INTEGER NOT NULL DEFAULT 0");
+  const payrollColumns = () => database.prepare("PRAGMA table_info(local_payroll_entries)").all() as Array<{ name: string; notnull: number }>;
+  const hasLegacyPayroll = () => payrollColumns().some(column => column.name === "ordinary_paid_minutes" && column.notnull === 1);
+  if (hasLegacyPayroll()) {
+    database.transaction(() => {
+      if (!hasLegacyPayroll()) return;
+      const verified = payrollColumns().some(column => column.name === "verified") ? "verified" : "0";
+      database.exec(`
+        ALTER TABLE local_payroll_entries RENAME TO local_payroll_entries_legacy;
+        ${createPayrollTable}
+        INSERT INTO local_payroll_entries (week_id, employee_id, employee_name, ordinary_paid_minutes, sunday_paid_minutes, other_paid_minutes, displayed_total_paid_minutes, verified)
+        SELECT week_id, employee_id, employee_name, ordinary_paid_minutes, sunday_paid_minutes, other_paid_minutes, displayed_total_paid_minutes, ${verified} FROM local_payroll_entries_legacy;
+        DROP TABLE local_payroll_entries_legacy;
+      `);
+    }).immediate();
+  }
   const shiftColumns = database.prepare("PRAGMA table_info(local_shifts)").all() as Array<{ name: string }>;
   const addShiftColumn = (name: string, definition: string) => { if (!shiftColumns.some((column) => column.name === name)) database.exec(`ALTER TABLE local_shifts ADD COLUMN ${name} ${definition}`); };
   addShiftColumn("source_document_id", "TEXT");
@@ -197,7 +222,7 @@ function createDatabase(path: string) {
   addShiftColumn("dismissal_json", "TEXT");
   addShiftColumn("review_history_json", "TEXT NOT NULL DEFAULT '[]'");
   addShiftColumn("weekly_review_json", "TEXT NOT NULL DEFAULT '[]'");
-  database.prepare("UPDATE companies SET schema_version = MAX(schema_version, 3)").run();
+  database.prepare("UPDATE companies SET schema_version = MAX(schema_version, 4)").run();
   const rosterEstimateColumns = database.prepare("PRAGMA table_info(local_roster_estimates)").all() as Array<{ name: string }>;
   const breakColumn = rosterEstimateColumns.find((column) => column.name === "break_minutes") as { name: string; notnull?: number } | undefined;
   if (breakColumn?.notnull || !rosterEstimateColumns.some((column) => column.name === "status")) {
@@ -425,15 +450,14 @@ function readWeek(database: Database.Database, row: WeekRow): LocalWeek {
     rawValue: assignment.raw_value,
     sourceDocument: assignment.source_document
   }));
-  const payroll = (database.prepare("SELECT employee_id, employee_name, ordinary_paid_minutes, sunday_paid_minutes, other_paid_minutes, displayed_total_paid_minutes, verified FROM local_payroll_entries WHERE week_id = ? ORDER BY employee_name").all(row.id) as PayrollRow[]).map((entry) => ({
-    employeeId: entry.employee_id,
-    employeeName: entry.employee_name,
-    ordinaryPaidMinutes: entry.ordinary_paid_minutes,
-    sundayPaidMinutes: entry.sunday_paid_minutes,
-    otherPaidMinutes: entry.other_paid_minutes,
-    displayedTotalPaidMinutes: entry.displayed_total_paid_minutes,
-    verified: entry.verified === 1
-  }));
+  const payroll = (database.prepare("SELECT employee_id, employee_name, ordinary_paid_minutes, sunday_paid_minutes, other_paid_minutes, displayed_total_paid_minutes, verified FROM local_payroll_entries WHERE week_id = ? ORDER BY employee_name").all(row.id) as PayrollRow[]).map((entry) => {
+    const identity = { employeeId: entry.employee_id, employeeName: entry.employee_name, verified: entry.verified === 1 };
+    if (entry.ordinary_paid_minutes === null) {
+      return { ...identity, ordinaryPaidMinutes: null, sundayPaidMinutes: null, otherPaidMinutes: null, displayedTotalPaidMinutes: entry.displayed_total_paid_minutes };
+    }
+    return { ...identity, ordinaryPaidMinutes: entry.ordinary_paid_minutes, sundayPaidMinutes: entry.sunday_paid_minutes,
+      otherPaidMinutes: entry.other_paid_minutes, displayedTotalPaidMinutes: entry.displayed_total_paid_minutes };
+  });
   const storedItems = database.prepare("SELECT id, employee_name AS employeeName, filename, document_path AS documentPath, review_type AS reviewType, raw, proposed, reason FROM local_review_items WHERE week_id = ? ORDER BY id").all(row.id) as ReviewRow[];
   const reviewItems = storedItems.map(item => ({ ...item, documentPath: item.documentPath ?? undefined, reviewType: item.reviewType ?? undefined }));
   return { id: row.id, weekStarting: row.week_starting, status: row.status, documents, photoAssignments, employees, shifts, rosterEstimates, rosterAssignments, payroll, reviewItems };
@@ -502,6 +526,19 @@ export function getLocalSettingsValue() {
     const row = database.prepare("SELECT value_json FROM profile_settings WHERE key = 'settings'").get() as { value_json: string } | undefined;
     return row ? JSON.parse(row.value_json) as unknown : {};
   }) ?? {};
+}
+
+export function getBusinessWorkflowValue() {
+  return withDatabase(database => {
+    const row = database.prepare("SELECT value_json FROM profile_settings WHERE key = 'business_workflow'").get() as { value_json: string } | undefined;
+    return row ? JSON.parse(row.value_json) as unknown : null;
+  }) ?? null;
+}
+
+export function setBusinessWorkflowValue(value: unknown) {
+  const database = openDatabase();
+  companyId(database);
+  database.prepare("INSERT INTO profile_settings (key, value_json) VALUES ('business_workflow', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").run(JSON.stringify(value));
 }
 
 export function getExtractionSettingsValue(): unknown {

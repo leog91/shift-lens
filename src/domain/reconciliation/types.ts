@@ -48,14 +48,22 @@ export interface ShiftInput {
   dismissal?: { reason: DismissalReason; timestamp: string; reviewer: string | null } | null;
 }
 
-export interface PayrollInput {
-  employeeId: string;
-  employeeName: string;
+export type PaidHours = {
   ordinaryPaidMinutes: number;
   sundayPaidMinutes: number;
   otherPaidMinutes: number;
   displayedTotalPaidMinutes: number | null;
-}
+} | {
+  ordinaryPaidMinutes: null;
+  sundayPaidMinutes: null;
+  otherPaidMinutes: null;
+  displayedTotalPaidMinutes: number;
+};
+
+export type PayrollInput = PaidHours & {
+  employeeId: string;
+  employeeName: string;
+};
 
 export type ReconciliationStatus =
   | "matches"

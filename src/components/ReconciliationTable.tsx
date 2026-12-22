@@ -30,9 +30,9 @@ export function ReconciliationTable({ shifts, payroll, openReviewCount = 0, prio
             <tr className="border-t" key={row.employeeId}>
               <td className="p-3 font-medium">{row.employeeName}</td>
               <td className="p-3 text-right">{formatDuration(row.actualWeekdayMinutes)}</td>
-              <td className="p-3 text-right">{formatDuration(row.paidWeekdayMinutes)}</td>
+              <td className="p-3 text-right">{row.paidWeekdayMinutes == null ? "—" : formatDuration(row.paidWeekdayMinutes)}</td>
               <td className="p-3 text-right">{formatDuration(row.actualSundayMinutes)}</td>
-              <td className="p-3 text-right">{formatDuration(row.paidSundayMinutes)}</td>
+              <td className="p-3 text-right">{row.paidSundayMinutes == null ? "—" : formatDuration(row.paidSundayMinutes)}</td>
               <td className="p-3 text-right">{formatDuration(row.actualTotalMinutes)}</td>
               <td className="p-3 text-right">{formatDuration(row.paidTotalMinutes)}</td>
               <td className="p-3 text-right">{formatDuration(row.differenceMinutes)}</td>

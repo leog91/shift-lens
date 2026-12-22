@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { PublishedSnapshot } from "@/lib/sync/projection";
 
 test("one site serves public demo and private password-protected data", async ({ page, request }) => {
   await page.goto("/");
@@ -78,7 +79,7 @@ test("one site serves public demo and private password-protected data", async ({
 test("private views support rankings, employee history, daily hours, and paid breakdowns", async ({ page, request }) => {
   test.setTimeout(60_000);
   const entry = (id: string, employeeId: string, date: string, workedMinutes: number) => ({ id, employeeId, employeeName: employeeId === "alex" ? "Fictional Alex" : "Fictional Casey", date, workedMinutes });
-  const payload = {
+  const payload: { sourceId: string; revision: number; snapshot: PublishedSnapshot } = {
     sourceId: "11111111-1111-4111-8111-111111111111", revision: 3,
     snapshot: { version: 1, weeks: [
       { id: "june-week", weekStarting: "2026-06-29", shifts: [entry("a", "alex", "2026-06-30", 120), entry("b", "alex", "2026-06-30", 60), entry("c", "casey", "2026-07-01", 180)], payroll: [{ employeeId: "alex", employeeName: "Fictional Alex", ordinaryPaidMinutes: 120, sundayPaidMinutes: 30, otherPaidMinutes: 0, totalPaidMinutes: 150 }] },
@@ -148,10 +149,18 @@ test("private views support rankings, employee history, daily hours, and paid br
 
   payload.revision = 4;
   payload.snapshot.weeks[0].shifts[0].workedMinutes = 90;
+  payload.snapshot.weeks[0].payroll.push({
+    employeeId: "casey", employeeName: "Fictional Casey", ordinaryPaidMinutes: null,
+    sundayPaidMinutes: null, otherPaidMinutes: null, totalPaidMinutes: 180
+  });
   expect((await request.post("/api/sync", { data: payload, headers })).status()).toBe(200);
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect(alex.locator('[data-label="Confirmed worked"]')).toHaveText("2h 30m");
   await expect(alex.locator('[data-label="Subtotal difference"]')).toHaveText("0m");
+  await expect(casey.locator('[data-label="Verified paid"]')).toHaveText("3h");
+  await expect(casey.locator('[data-label="Subtotal difference"]')).toHaveText("0m");
+  await expect(casey.locator('[data-label$=" paid"]').filter({ hasText: "—" })).toHaveCount(3);
+  await expect(casey.getByText("Paid categories differ from the recorded total")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(payroll).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

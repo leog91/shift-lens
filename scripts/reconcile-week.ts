@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { compareActualAndPaid, formatDuration, invalidShiftReason, type PayrollInput, type ShiftInput } from "../src/domain/reconciliation";
+import { compareActualAndPaid, formatDuration, invalidShiftReason, totalPaidMinutes, type ShiftInput } from "../src/domain/reconciliation";
 import { ActualSheetSchema, PayrollSchema } from "./fallback-schemas";
 
 const weekDir = process.argv[2];
@@ -21,7 +21,7 @@ const shifts: ShiftInput[] = actual.documents.flatMap((document) => document.row
   sourceDocument: document.filename
 })));
 
-const payrollEntries: PayrollInput[] = payroll.employees.filter((employee) => employee.employeeName).map((employee) => ({
+const payrollEntries = payroll.employees.filter((employee) => employee.employeeName).map((employee) => ({
   employeeId: employee.employeeName as string,
   employeeName: employee.employeeName as string,
   ordinaryPaidMinutes: employee.ordinaryPaidMinutes ?? 0,
@@ -45,7 +45,7 @@ const lines = [
   ...shifts.map((shift) => `- ${shift.employeeName}: ${shift.date} ${shift.startTime ?? "null"}-${shift.finishTime ?? "null"}, break ${shift.breakMinutes ?? "null"}m, ${shift.status}, source ${shift.sourceDocument}`),
   "",
   "## Paid-Hour Category Breakdown",
-  ...payrollEntries.map((entry) => `- ${entry.employeeName}: ordinary ${formatDuration(entry.ordinaryPaidMinutes)}, Sunday ${formatDuration(entry.sundayPaidMinutes)}, other ${formatDuration(entry.otherPaidMinutes)}, total ${formatDuration(entry.displayedTotalPaidMinutes ?? entry.ordinaryPaidMinutes + entry.sundayPaidMinutes + entry.otherPaidMinutes)}`),
+  ...payrollEntries.map((entry) => `- ${entry.employeeName}: ordinary ${formatDuration(entry.ordinaryPaidMinutes)}, Sunday ${formatDuration(entry.sundayPaidMinutes)}, other ${formatDuration(entry.otherPaidMinutes)}, total ${formatDuration(totalPaidMinutes(entry))}`),
   "",
   "## Missing Or Extra Hours",
   ...rows.map((row) => `- ${row.employeeName}: ${row.differenceMinutes > 0 ? `${formatDuration(row.differenceMinutes)} missing` : row.differenceMinutes < 0 ? `${formatDuration(Math.abs(row.differenceMinutes))} extra` : "matches"}`),

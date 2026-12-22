@@ -4,7 +4,7 @@ import { PaddleOcrExtractor } from "@/extraction/providers/paddle-ocr";
 import { requireLocalDataMode } from "./data-mode";
 import { localProfilePath } from "./local-profile";
 import { writeWeekById } from "./local-week-store";
-import { rosterCloseTimes } from "./roster-rules";
+import { getBusinessWorkflow } from "./local-settings";
 import { getWeekData } from "./week-data";
 import { protectRosterRefresh, rosterDayKey } from "./roster-refresh";
 import { saveRosterCheckpoint } from "./roster-extraction-state";
@@ -26,7 +26,7 @@ export async function extractRosterProposals(input: { weekId: string; documentId
     filePath, mimeType: document.path.endsWith(".png") ? "image/png" : document.path.endsWith(".webp") ? "image/webp" : "image/jpeg",
     expectedDate: week.weekStarting, knownEmployees: week.employees,
     configuration: configuration ?? getExtractionConfiguration(),
-    rosterContext: { weekStarting: week.weekStarting, closeTimes: rosterCloseTimes() }
+    rosterContext: { weekStarting: week.weekStarting, closeTimes: getBusinessWorkflow().rosterCloseTimes }
   });
   if (!extraction.rows.length) {
     saveRosterCheckpoint({ ...input, filename: document.filename, extraction, createdEstimates: 0, createdAssignments: 0 });
