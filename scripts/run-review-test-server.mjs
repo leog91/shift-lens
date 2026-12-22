@@ -43,6 +43,21 @@ weeks.push({
   shifts: [{ id: 'sunday-worked', employeeId: 'one', employeeName: 'Fictional one', date: '2026-08-09', startTime: '09:00', finishTime: '17:00', breakMinutes: 0, status: 'manually_entered' }],
   payroll: [{ employeeId: 'two', employeeName: 'Fictional two', ordinaryPaidMinutes: 60, sundayPaidMinutes: 0, otherPaidMinutes: 0, displayedTotalPaidMinutes: 60, verified: true }]
 });
+await sharp({ create: { width: 120, height: 160, channels: 3, background: '#eee' } }).png().toFile(join(profile, 'photo-inbox/evidence.png'));
+const evidenceDate = '2026-07-13';
+const evidencePaper = { ...weeks[0].documents[0], id: 'employee-evidence-paper', documentDate: evidenceDate };
+weeks.push({
+  ...weeks[0], id: 'employee-evidence', weekStarting: evidenceDate, documents: [evidencePaper],
+  shifts: [
+    { ...weeks[0].shifts[0], id: 'confirmed-evidence', date: evidenceDate, sourceDocumentId: evidencePaper.id, status: 'confirmed' },
+    { ...weeks[0].shifts[0], id: 'pending-evidence', date: '2026-07-14', sourceDocumentId: null, sourceDocument: null, breakMinutes: null, uncertainFields: ['breakMinutes'] }
+  ],
+  rosterEstimates: [
+    { id: 'evidence-reviewed', date: '2026-07-15', status: 'confirmed', breakMinutes: 0 },
+    { id: 'evidence-proposed', date: '2026-07-16', status: 'extracted', breakMinutes: null }
+  ].map(row => ({ ...row, employeeId: 'one', employeeName: 'Fictional one', startTime: '09:00', finishTime: '17:00', sourceDocument: null, rawFinishTime: null, reviewReason: null })),
+  payroll: [{ employeeId: 'one', employeeName: 'Fictional one', ordinaryPaidMinutes: null, sundayPaidMinutes: null, otherPaidMinutes: null, displayedTotalPaidMinutes: 420, verified: false }]
+});
 writeFileSync(join(profile, 'data/local-week.json'), JSON.stringify(weeks[0]));
 writeFileSync(join(profile, 'data/local-extra-weeks.json'), JSON.stringify(weeks.slice(1)));
 const ocr = createServer(async (req, res) => {

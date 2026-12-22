@@ -22,6 +22,7 @@ const PhotoAssignmentSchema = z.object({
   weekStarting: z.string(),
   documentType: z.enum(["daily_sheet", "roster", "payslip", "unknown"]),
   documentDate: z.string().nullable(),
+  employeeId: z.string().optional(),
   note: z.string().nullable().default(null)
 });
 

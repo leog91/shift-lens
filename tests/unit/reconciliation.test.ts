@@ -38,6 +38,10 @@ describe("reconciliation domain", () => {
   });
   test("payslip hours with impossible minutes need review", () => expect(parsePayslipHours("10:75").minutes).toBe(null));
   test("uncertain shift excluded from confirmed totals", () => expect(compareActualAndPaid([shift({ status: "uncertain" })], [payroll({})])[0].actualTotalMinutes).toBe(0));
+  test("a confirmed status does not count a shift with outstanding fields", () => {
+    expect(compareActualAndPaid([shift({ uncertainFields: ["employeeName"] })], [payroll({})])[0])
+      .toMatchObject({ actualTotalMinutes: 0, status: "needs_review" });
+  });
   test("manually entered shift is included in confirmed totals", () => expect(compareActualAndPaid([shift({ status: "manually_entered", breakMinutes: 30 })], [payroll({ ordinaryPaidMinutes: 450, displayedTotalPaidMinutes: 450 })])[0]).toMatchObject({ actualTotalMinutes: 450, status: "matches" }));
   test("exact actual-versus-paid match", () => expect(compareActualAndPaid([shift({})], [payroll({})])[0].status).toBe("matches"));
   test("actual greater than paid", () => expect(compareActualAndPaid([shift({})], [payroll({ displayedTotalPaidMinutes: 420, ordinaryPaidMinutes: 420 })])[0].status).toBe("possible_missing_hours"));

@@ -29,7 +29,7 @@ database.exec(`
   CREATE TABLE local_employee_aliases (employee_id TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY (employee_id, alias));
   CREATE TABLE local_weeks (id TEXT PRIMARY KEY NOT NULL, company_id TEXT NOT NULL, week_starting TEXT NOT NULL, status TEXT NOT NULL);
   CREATE TABLE local_documents (id TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, document_type TEXT NOT NULL, document_date TEXT, filename TEXT NOT NULL, path TEXT NOT NULL, quality_warnings_json TEXT NOT NULL DEFAULT '[]');
-  CREATE TABLE local_photo_assignments (path TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, week_starting TEXT NOT NULL, document_type TEXT NOT NULL, document_date TEXT, note TEXT);
+  CREATE TABLE local_photo_assignments (path TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, week_starting TEXT NOT NULL, document_type TEXT NOT NULL, document_date TEXT, note TEXT, employee_id TEXT);
   CREATE TABLE local_shifts (id TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, employee_id TEXT NOT NULL, employee_name TEXT NOT NULL, date TEXT NOT NULL, start_time TEXT, finish_time TEXT, break_minutes INTEGER, status TEXT NOT NULL, source_document TEXT);
   CREATE TABLE local_review_items (id TEXT PRIMARY KEY NOT NULL, week_id TEXT NOT NULL, employee_name TEXT NOT NULL, filename TEXT NOT NULL, document_path TEXT, review_type TEXT, raw TEXT, proposed TEXT, reason TEXT NOT NULL);
 `);

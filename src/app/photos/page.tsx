@@ -4,12 +4,15 @@ import { getWeekData } from "@/lib/week-data";
 import { assignPhoto, organizePhotos, uploadPhotos } from "./actions";
 import { isLocalDataMode } from "@/lib/data-mode";
 
+type PhotoEmployee = { id: string; displayName: string };
+
 export const dynamic = "force-dynamic";
 
 export default async function PhotosPage({ searchParams }: { searchParams: Promise<{ uploaded?: string; skipped?: string; uploadError?: string }> }) {
   const upload = await searchParams;
-  const { files, duplicateGroups } = getPhotoLibrary();
   const week = getWeekData();
+  const { files, duplicateGroups } = getPhotoLibrary();
+  const employees = week.employees;
   const unassigned = files.filter((file) => !file.assignedWeekStarting);
   const manualReview = files.filter((file) => file.folder === "manual-review");
   const assignedToCurrentWeek = files.filter((file) => file.assignedToCurrentWeek);
@@ -51,7 +54,7 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
           <div><p className="eyebrow">2. Assign</p><h2 id="review-heading">Needs assignment</h2></div>
           <span>{unassigned.length} waiting</span>
         </div>
-        {unassigned.length ? <div className="photo-grid">{unassigned.map((file) => <PhotoCard file={file} key={file.path} weekStarting={week.weekStarting} showForm />)}</div> : <p className="queue-clear">Nothing is waiting for assignment. New uploads will appear here.</p>}
+        {unassigned.length ? <div className="photo-grid">{unassigned.map((file) => <PhotoCard employees={employees} file={file} key={file.path} weekStarting={week.weekStarting} showForm />)}</div> : <p className="queue-clear">Nothing is waiting for assignment. New uploads will appear here.</p>}
         <p className="text-xs text-amber-900">Assignments update local week metadata only. They do not extract rows or change confirmed totals.</p>
         {manualReview.length ? <p className="text-xs text-amber-900">{manualReview.length} file{manualReview.length === 1 ? " is" : "s are"} in the manual-review folder.</p> : null}
       </section>
@@ -69,12 +72,12 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
 
       <section className="space-y-3" aria-labelledby="current-week-heading">
         <div className="section-title"><div><p className="eyebrow">Current week</p><h2 id="current-week-heading">This week&apos;s evidence</h2></div><span>{assignedToCurrentWeek.length} files</span></div>
-        {assignedToCurrentWeek.length ? <div className="photo-grid">{assignedToCurrentWeek.map((file) => <PhotoCard file={file} key={file.path} weekStarting={week.weekStarting} />)}</div> : <p className="queue-clear">No evidence has been assigned to this week yet.</p>}
+        {assignedToCurrentWeek.length ? <div className="photo-grid">{assignedToCurrentWeek.map((file) => <PhotoCard employees={employees} file={file} key={file.path} weekStarting={week.weekStarting} />)}</div> : <p className="queue-clear">No evidence has been assigned to this week yet.</p>}
       </section>
 
       <details className="photo-details">
         <summary>Other weeks ({assignedToOtherWeeks.length})</summary>
-        <div className="photo-grid pt-4">{assignedToOtherWeeks.map((file) => <PhotoCard file={file} key={file.path} weekStarting={week.weekStarting} />)}</div>
+        <div className="photo-grid pt-4">{assignedToOtherWeeks.map((file) => <PhotoCard employees={employees} file={file} key={file.path} weekStarting={week.weekStarting} />)}</div>
       </details>
 
       {duplicateGroups.length ? <details className="photo-details"><summary>Exact duplicate checks ({duplicateGroups.length})</summary><div className="space-y-3 pt-4">{duplicateGroups.map((group) => <div className="rounded border bg-white p-3" key={group[0].sha256}><p className="mb-2 text-sm text-stone-600">Same file hash: {group[0].sha256.slice(0, 16)}</p><ul className="list-disc space-y-1 pl-5 text-sm">{group.map((file) => <li className="break-all" key={file.path}>{file.path}</li>)}</ul></div>)}</div></details> : null}
@@ -82,16 +85,17 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
   );
 }
 
-function PhotoCard({ file, weekStarting, showForm = false }: { file: PhotoFile; weekStarting: string; showForm?: boolean }) {
+function PhotoCard({ employees, file, weekStarting, showForm = false }: { employees: PhotoEmployee[]; file: PhotoFile; weekStarting: string; showForm?: boolean }) {
   const assignment = file.assignedToCurrentWeek ? "This week" : file.assignedWeekStarting ?? "Unassigned";
+  const employee = employees.find(person => person.id === file.assignmentEmployeeId);
   return <article className="photo-card" id={`photo-${encodeURIComponent(file.path)}`}>
     <a className="photo-preview" href={`/api/local-photo?path=${encodeURIComponent(file.path)}`} target="_blank"><img alt={file.filename} loading="lazy" decoding="async" src={`/api/local-photo?path=${encodeURIComponent(file.path)}`} /></a>
-    <div className="min-w-0 space-y-1 p-3"><p className="truncate font-semibold" title={file.filename}>{file.filename}</p><p className="text-xs text-stone-600">{file.documentDate ?? "No date"} · {file.documentType?.replace("_", " ") ?? "No type"}</p><span className={file.assignedWeekStarting ? "photo-status assigned" : "photo-status"}>{assignment}</span>{file.assignmentNote ? <p className="text-xs text-stone-600">{file.assignmentNote}</p> : null}</div>
-    {showForm ? <PhotoAssignmentForm file={file} weekStarting={weekStarting} /> : <details className="photo-card-details"><summary>View or change assignment</summary><PhotoAssignmentForm file={file} weekStarting={weekStarting} /></details>}
+    <div className="min-w-0 space-y-1 p-3"><p className="truncate font-semibold" title={file.filename}>{file.filename}</p><p className="text-xs text-stone-600">{file.documentDate ?? "No date"} · {file.documentType?.replace("_", " ") ?? "No type"}</p><span className={file.assignedWeekStarting ? "photo-status assigned" : "photo-status"}>{assignment}</span>{employee ? <p className="text-xs text-stone-600">Employee evidence: {employee.displayName}</p> : null}{file.assignmentNote ? <p className="text-xs text-stone-600">{file.assignmentNote}</p> : null}</div>
+    {showForm ? <PhotoAssignmentForm employees={employees} file={file} weekStarting={weekStarting} /> : <details className="photo-card-details"><summary>View or change assignment</summary><PhotoAssignmentForm employees={employees} file={file} weekStarting={weekStarting} /></details>}
   </article>;
 }
 
-function PhotoAssignmentForm({ file, weekStarting }: { file: PhotoFile; weekStarting: string }) {
+function PhotoAssignmentForm({ employees, file, weekStarting }: { employees: PhotoEmployee[]; file: PhotoFile; weekStarting: string }) {
   const suggestedType = /roster|schedule|rota/i.test(file.filename) ? "roster" : /payslip|payroll|wage/i.test(file.filename) ? "payslip" : "unknown";
   const selectedType = file.documentType ?? suggestedType;
   return <form action={assignPhoto} className="photo-assignment-form">
@@ -99,6 +103,10 @@ function PhotoAssignmentForm({ file, weekStarting }: { file: PhotoFile; weekStar
     <label>Week starting<input defaultValue={file.assignedWeekStarting ?? weekStarting} name="weekStarting" type="date" /></label>
     <label>Document date<input defaultValue={file.documentDate ?? ""} name="documentDate" type="date" /></label>
     <label>Type<select defaultValue={selectedType} name="documentType"><option value="unknown">unknown - choose after review</option><option value="daily_sheet">daily sheet</option><option value="roster">roster</option><option value="payslip">payslip</option></select></label>
+    <label>Employee (unknown evidence only)<select defaultValue={file.assignmentEmployeeId ?? ""} name="employeeId">
+      <option value="">No employee</option>
+      {employees.map(employee => <option key={employee.id} value={employee.id}>{employee.displayName}</option>)}
+    </select></label>
     <label>Note<input defaultValue={file.assignmentNote ?? ""} name="note" placeholder="optional" /></label>
     <button className="button-primary" type="submit">Save assignment</button>
     {file.documentType ? <p className="text-xs text-amber-900">Changing the type removes unconfirmed OCR proposals and review items from this document. Confirmed and manual entries are kept.</p> : <p className="text-xs text-stone-600">Suggested type: {suggestedType.replace("_", " ")}. Check the image and choose the final type before saving.</p>}

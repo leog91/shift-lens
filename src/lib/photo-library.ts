@@ -19,6 +19,7 @@ export interface PhotoFile {
   documentType: string | null;
   documentDate: string | null;
   assignmentNote: string | null;
+  assignmentEmployeeId?: string;
 }
 
 interface PhotoStat {
@@ -74,11 +75,12 @@ export function getPhotoLibrary() {
       folder: relative(root, fullPath).split("/").slice(0, -1).join("/") || "inbox",
       sizeBytes: photo.sizeBytes,
       sha256: photoHash(photo),
-      assignedToCurrentWeek: assignedDocument?.week.id === week.id,
+      assignedToCurrentWeek: (assignedDocument?.week.id ?? assignedPhoto?.week.id) === week.id,
       assignedWeekStarting: assignedDocument?.week.weekStarting ?? assignedPhoto?.week.weekStarting ?? null,
       documentType: document?.documentType ?? assignment?.documentType ?? null,
       documentDate: document?.documentDate ?? assignment?.documentDate ?? null,
-      assignmentNote: assignment?.note ?? null
+      assignmentNote: assignment?.note ?? null,
+      assignmentEmployeeId: assignment?.employeeId
     };
   });
 

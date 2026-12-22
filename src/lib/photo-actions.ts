@@ -6,6 +6,7 @@ export interface PhotoAssignmentInput {
   weekStarting: string;
   documentType: "daily_sheet" | "roster" | "payslip" | "unknown";
   documentDate: string | null;
+  employeeId?: string;
   note: string | null;
 }
 

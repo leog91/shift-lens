@@ -111,7 +111,8 @@ function createDatabase(path: string) {
       week_starting TEXT NOT NULL,
       document_type TEXT NOT NULL,
       document_date TEXT,
-      note TEXT
+      note TEXT,
+      employee_id TEXT
     );
     CREATE TABLE IF NOT EXISTS local_shifts (
       id TEXT PRIMARY KEY NOT NULL,
@@ -222,7 +223,14 @@ function createDatabase(path: string) {
   addShiftColumn("dismissal_json", "TEXT");
   addShiftColumn("review_history_json", "TEXT NOT NULL DEFAULT '[]'");
   addShiftColumn("weekly_review_json", "TEXT NOT NULL DEFAULT '[]'");
-  database.prepare("UPDATE companies SET schema_version = MAX(schema_version, 4)").run();
+  const hasPhotoEmployee = () => (database.prepare("PRAGMA table_info(local_photo_assignments)").all() as Array<{ name: string }>)
+    .some(column => column.name === "employee_id");
+  if (!hasPhotoEmployee()) {
+    database.transaction(() => {
+      if (!hasPhotoEmployee()) database.exec("ALTER TABLE local_photo_assignments ADD COLUMN employee_id TEXT");
+    }).immediate();
+  }
+  database.prepare("UPDATE companies SET schema_version = MAX(schema_version, 5)").run();
   const rosterEstimateColumns = database.prepare("PRAGMA table_info(local_roster_estimates)").all() as Array<{ name: string }>;
   const breakColumn = rosterEstimateColumns.find((column) => column.name === "break_minutes") as { name: string; notnull?: number } | undefined;
   if (breakColumn?.notnull || !rosterEstimateColumns.some((column) => column.name === "status")) {
@@ -327,7 +335,7 @@ function writeWeek(database: Database.Database, company: string, week: LocalWeek
     id: item.id, week_id: week.id, document_type: item.documentType, document_date: item.documentDate, filename: item.filename, path: item.path, quality_warnings_json: JSON.stringify(item.qualityWarnings)
   })));
   syncWeekTable(database, week.id, "local_photo_assignments", "path", (week.photoAssignments ?? []).map((item) => ({
-    path: item.path, week_id: week.id, week_starting: item.weekStarting, document_type: item.documentType, document_date: item.documentDate, note: item.note
+    path: item.path, week_id: week.id, week_starting: item.weekStarting, document_type: item.documentType, document_date: item.documentDate, note: item.note, employee_id: item.employeeId ?? null
   })));
   syncWeekTable(database, week.id, "local_shifts", "id", week.shifts.map((item) => ({
     id: item.id, week_id: week.id, employee_id: item.employeeId, employee_name: item.employeeName, date: item.date, start_time: item.startTime, finish_time: item.finishTime, break_minutes: item.breakMinutes, status: item.status, source_document: item.sourceDocument ?? null, source_document_id: item.sourceDocumentId ?? null, source_row_id: item.sourceRowId ?? null, uncertain_fields_json: JSON.stringify(item.uncertainFields ?? []), extraction_json: item.extraction ? JSON.stringify(item.extraction) : null, corrections_json: JSON.stringify(item.corrections ?? []), dismissal_json: item.dismissal ? JSON.stringify(item.dismissal) : null, review_history_json: JSON.stringify(item.reviewHistory ?? []), weekly_review_json: JSON.stringify(item.weeklyReviewHistory ?? [])
@@ -401,12 +409,13 @@ function readWeek(database: Database.Database, row: WeekRow): LocalWeek {
     path: document.path,
     qualityWarnings: JSON.parse(document.quality_warnings_json) as string[]
   }));
-  const photoAssignments = (database.prepare("SELECT path, week_starting, document_type, document_date, note FROM local_photo_assignments WHERE week_id = ? ORDER BY path").all(row.id) as Array<{ path: string; week_starting: string; document_type: LocalWeek["photoAssignments"][number]["documentType"]; document_date: string | null; note: string | null }>).map((assignment) => ({
+  const photoAssignments = (database.prepare("SELECT path, week_starting, document_type, document_date, note, employee_id FROM local_photo_assignments WHERE week_id = ? ORDER BY path").all(row.id) as Array<{ path: string; week_starting: string; document_type: LocalWeek["photoAssignments"][number]["documentType"]; document_date: string | null; note: string | null; employee_id: string | null }>).map((assignment) => ({
     path: assignment.path,
     weekStarting: assignment.week_starting,
     documentType: assignment.document_type,
     documentDate: assignment.document_date,
-    note: assignment.note
+    note: assignment.note,
+    ...(assignment.employee_id ? { employeeId: assignment.employee_id } : {})
   }));
   const shifts = (database.prepare("SELECT * FROM local_shifts WHERE week_id = ? ORDER BY date, employee_name, id").all(row.id) as ShiftRow[]).map((shift) => ({
     id: shift.id,

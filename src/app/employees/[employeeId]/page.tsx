@@ -4,6 +4,8 @@ import { hoursHistory } from "@/lib/hours-history";
 import { HoursHistory } from "@/components/HoursHistory";
 import { HoursExplorer } from "@/components/HoursExplorer";
 import { missingDailySheetDates } from "@/lib/week-coverage";
+import { employeeHoursReview } from "@/lib/employee-hours-review";
+import { EmployeeHoursReview } from "@/components/EmployeeHoursReview";
 
 export default async function EmployeeHoursPage({ params }: { params: Promise<{ employeeId: string }> }) {
   const { employeeId } = await params;
@@ -21,6 +23,7 @@ export default async function EmployeeHoursPage({ params }: { params: Promise<{ 
       <div className="hours-stat"><span>Average week</span><strong>{periods.week.length ? formatDuration(Math.round(totalMinutes / periods.week.length)) : "-"}</strong></div>
       <div className="hours-stat"><span>Aliases</span><strong>{employee?.aliases.length ?? 0}</strong></div>
     </div>
+    <EmployeeHoursReview review={employeeHoursReview(weeks, employeeId)} employeeId={employeeId} />
     {periods.week.length === 0 ? <div className="empty-state">No complete confirmed shifts are available for this employee yet.</div> : <HoursHistory periods={periods} name={name} headingId="employee-history-heading" />}
     <HoursExplorer key={employeeId} shifts={weeks.flatMap(week => week.shifts).filter(shift => shift.employeeId === employeeId)} weekStarts={weeks.map(week => week.weekStarting)} missingDates={weeks.flatMap(missingDailySheetDates)} initialEmployeeId={employeeId} />
   </section>;

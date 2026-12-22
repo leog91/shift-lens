@@ -8,7 +8,7 @@ import { z } from "zod";
 import { tmpdir } from "node:os";
 import { importPdf } from "@/lib/pdf-import";
 import { applyPhotoDocumentAssignment } from "@/lib/photo-actions";
-import { readLocalExtraWeeks, readLocalWeek, writeLocalExtraWeeks, writeLocalWeek } from "@/lib/local-week-store";
+import { getLocalWeeks, writeLocalWeeks } from "@/lib/local-sqlite-store";
 import { manualReviewPhotoRoot } from "@/lib/photo-inbox";
 import { organizeAssignedPhotos } from "@/lib/photo-organizer";
 import { localProfilePath } from "@/lib/local-profile";
@@ -19,19 +19,22 @@ const PhotoAssignmentSchema = z.object({
   weekStarting: z.string().min(1),
   documentType: z.enum(["daily_sheet", "roster", "payslip", "unknown"]),
   documentDate: z.string().transform((value) => value.trim() || null),
+  employeeId: z.string().optional().transform(value => value?.trim() || undefined),
   note: z.string().transform((value) => value.trim() || null)
 });
 
 export async function assignPhoto(formData: FormData) {
   requireLocalDataMode();
   const input = PhotoAssignmentSchema.parse(Object.fromEntries(formData));
-  const primaryWeek = readLocalWeek();
-  const updatedWeeks = applyPhotoDocumentAssignment([primaryWeek, ...readLocalExtraWeeks()], input);
-  writeLocalWeek(updatedWeeks[0]);
-  writeLocalExtraWeeks(updatedWeeks.slice(1));
+  const weeks = getLocalWeeks();
+  if (input.documentType === "unknown" && input.employeeId && !weeks.some(week => week.employees.some(employee => employee.id === input.employeeId))) {
+    throw new Error("Employee was not found.");
+  }
+  writeLocalWeeks(applyPhotoDocumentAssignment(weeks, input));
   revalidatePath("/photos");
   revalidatePath("/weeks");
   revalidatePath("/weeks", "layout");
+  revalidatePath("/employees/[employeeId]", "page");
 }
 
 export async function organizePhotos() {
@@ -39,6 +42,7 @@ export async function organizePhotos() {
   organizeAssignedPhotos();
   revalidatePath("/photos");
   revalidatePath("/weeks");
+  revalidatePath("/employees/[employeeId]", "page");
 }
 
 const supportedImageExtensions = new Set([".jpg", ".jpeg", ".png", ".webp"]);

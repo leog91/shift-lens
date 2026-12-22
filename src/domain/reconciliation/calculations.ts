@@ -35,6 +35,7 @@ export function sundayMinutes(date: string, startTime: string, finishTime: strin
 
 export function confirmedWorkedMinutes(shift: ShiftInput): number | null {
   if (shift.status !== "confirmed" && shift.status !== "manually_entered") return null;
+  if (shift.uncertainFields?.length) return null;
   if (!shift.startTime || !shift.finishTime || shift.breakMinutes == null) return null;
   return workedMinutes(shift.startTime, shift.finishTime, shift.breakMinutes);
 }

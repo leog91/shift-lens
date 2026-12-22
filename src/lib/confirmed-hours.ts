@@ -1,9 +1,6 @@
-import { detectDuplicateShifts, invalidShiftReason, workedMinutes, type ShiftInput } from "@/domain/reconciliation";
+import { confirmedWorkedMinutes, detectDuplicateShifts, invalidShiftReason, workedMinutes, type ShiftInput } from "@/domain/reconciliation";
 
-export function confirmedWorkedMinutes(shift: ShiftInput): number | null {
-  if ((shift.status !== "confirmed" && shift.status !== "manually_entered") || shift.startTime == null || shift.finishTime == null || shift.breakMinutes == null) return null;
-  return workedMinutes(shift.startTime, shift.finishTime, shift.breakMinutes);
-}
+export { confirmedWorkedMinutes };
 
 export function pendingHoursPreview(shifts: ShiftInput[]) {
   const activeShifts = shifts.filter(shift => shift.status !== "dismissed");

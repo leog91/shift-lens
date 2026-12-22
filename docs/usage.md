@@ -79,6 +79,15 @@ Open an employee's history or **Analytics**, then choose **Week**, **Month**, or
 
 Amber bars and table warnings indicate missing daily sheets in loaded weeks. These are totals from loaded records, not a guarantee of full month/year coverage: unrecorded days or weeks may still be missing. The chart's hour scales adjust automatically and remain fixed on both sides while long histories scroll horizontally.
 
+On an employee’s page, **Hours and missing evidence** brings together:
+
+- **Partial evidence:** Open actual shift reviews and photos linked to this employee. In **Photo inbox**, choose `unknown`, select the employee, and use **Note** to record what is visible and what still needs checking. Leave the date blank if it cannot be verified. These assignments do not create shifts or mark daily sheets as present.
+- **Roster dates without confirmed hours:** Reviewed or manually entered roster shifts appear first, with OCR proposals in a separate list. Each date shows whether a daily sheet is assigned. These lists are leads, and they exclude assignments such as standby or stock that have no recorded shift times.
+- **Monthly confirmed hours and days:** Expand a month to open each confirmed day and its source sheet when linked.
+- **Paid-hours differences:** See confirmed worked subtotals, recorded paid hours, and verification status by source week. A week with no confirmed actual hours has no difference shown; the total is not treated as zero.
+
+Employee photo notes and local review details are not part of the private hosted dashboard.
+
 ## Assigning Photos
 
 Use `/photos` as an inbox for local images.
